@@ -20,7 +20,8 @@ class SettingsPage extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) =>
-        messenger.showSnackBar(SnackBar(content: Text(text)));
+        messenger.showSnackBar(SnackBar(
+            content: Text(text), duration: const Duration(seconds: 10)));
 
     if (await sensors.stepSensor() == StepSensor.none) {
       return say(l.autoStartUnsupported);
