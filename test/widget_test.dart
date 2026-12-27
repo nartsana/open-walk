@@ -82,9 +82,12 @@ void main() {
           for (final chip in [2, 3, 0]) {
             await tester.tap(find.byType(ChoiceChip).at(chip));
             await tester.pumpAndSettle();
-            await tester.drag(
-                find.byType(ListView).last, const Offset(0, -3000));
-            await tester.pumpAndSettle();
+            // The length of the list becomes known only while scrolling.
+            for (var n = 0; n < 4; n++) {
+              await tester.drag(
+                  find.byType(ListView).last, const Offset(0, -1500));
+              await tester.pumpAndSettle();
+            }
             expect(find.byType(AwardView), findsWidgets);
             expect(tester.takeException(), isNull);
             await tester.drag(
