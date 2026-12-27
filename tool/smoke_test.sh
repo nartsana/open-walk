@@ -16,7 +16,7 @@ tap()  { # by the beginning of a label
 tap_end() { # the end of a row, where its list of choices opens
   local b; b=$(ui | tr '>' '\n' | grep -E "content-desc=\"$1" | tail -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
   [ -z "$b" ] && { bad "no row $1"; return; }
-  set -- $b; adb shell input tap $(($3-60)) $((($2+$4)/2)); sleep 2; }
+  set -- $b; adb shell input tap $(($3-200)) $((($2+$4)/2)); sleep 2; }
 see()  { local t; t=$(texts); if echo "$t" | grep -qE "$1"; then ok "$2"; else bad "$2"; fi; echo "SMOKE screen: $t"; }
 service() { adb shell dumpsys activity services $P | grep -E 'ServiceRecord|isForeground|foregroundServiceType|types='; }
 running() { service | grep -q 'WalkService' && ok "$1" || bad "$1"; }
