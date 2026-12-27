@@ -6,7 +6,7 @@ import '../core/formatters.dart';
 import '../core/settings_controller.dart';
 import '../core/walk_recorder.dart';
 import '../core/walk_sensors.dart';
-import '../core/walk_recorder.dart';
+import '../core/walk_session.dart';
 import '../l10n/app_localizations.dart';
 import 'confirm_dialog.dart';
 
