@@ -97,6 +97,7 @@ class WalkRecorder extends ChangeNotifier {
   Future<void> pause() => _guard(() async {
         if (status != WalkStatus.recording) return;
         _session.pause();
+        notifyListeners();
         await _stopSensors();
         await _save();
         notifyListeners();

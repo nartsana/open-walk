@@ -68,6 +68,8 @@ void main() {
     expect(find.text('77'), findsOneWidget);
 
     await tester.tap(find.text('Пауза'));
+    // Cancelling a stream completes outside of the fake clock of the test.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Завершить'));
     await tester.pumpAndSettle();
