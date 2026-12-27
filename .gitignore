@@ -11,3 +11,7 @@ lib/l10n/app_localizations*.dart
 *.p12
 open-walk-key.txt
 key.properties
+
+/open-walk.apk
+/screen.png
+/logcat.txt

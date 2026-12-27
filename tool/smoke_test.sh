@@ -1,0 +1,54 @@
+#!/bin/bash
+# Runs the release APK on an emulator: a walk with simulated GPS, screen off,
+# the app swiped away, and auto-pause. Usage: tool/smoke_test.sh open-walk.apk
+P=com.nartsana.open_walk
+FAILED=0
+ok()   { echo "SMOKE ok: $1"; }
+bad()  { echo "SMOKE FAIL: $1"; FAILED=1; }
+ui()   { for _ in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && break; sleep 2; done; adb exec-out cat /sdcard/ui.xml; }
+texts(){ ui | grep -oE '(text|content-desc)="[^"]+"' | sed -E 's/^[a-z-]+="//;s/"$//' | tr '\n' '|'; }
+tap()  { # by the beginning of a label
+  local b; b=$(ui | tr '>' '\n' | grep -E "(text|content-desc)=\"$1" | tail -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  [ -z "$b" ] && { bad "no button $1"; echo "SMOKE screen: $(texts)"; return; }
+  set -- $b; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 2; }
+see()  { local t; t=$(texts); if echo "$t" | grep -qE "$1"; then ok "$2"; else bad "$2"; fi; echo "SMOKE screen: $t"; }
+service() { adb shell dumpsys activity services $P | grep -E 'ServiceRecord|isForeground|foregroundServiceType|types='; }
+running() { service | grep -q 'WalkService' && ok "$1" || bad "$1"; }
+N=0
+move() { # seconds
+  for _ in $(seq "$1"); do N=$((N+1)); adb emu geo fix 37.0 "$(awk "BEGIN{printf \"%.7f\", 55+$N*1.4/111195}")" 150 10 2.7 >/dev/null; sleep 1; done; }
+
+adb install -r "$1" >/dev/null && ok installed
+adb logcat -c
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACTIVITY_RECOGNITION POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$p 2>/dev/null; done
+adb shell settings put secure location_mode 3
+adb shell cmd location set-location-enabled true 2>/dev/null
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8
+see Start "app opened"
+tap Start; see Continue "permissions explained"; tap Continue; sleep 3
+running "service runs while recording"; service
+move 40; see 'GPS is working' "GPS works"
+adb exec-out screencap -p > screen.png
+PID=$(adb shell pidof $P)
+adb shell input keyevent KEYCODE_SLEEP; move 40; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
+see 0.0[89]\|0.1 "distance grows with the screen off"
+adb shell input keyevent KEYCODE_HOME; sleep 1
+TASK=$(adb shell am stack list | grep $P | grep -oE 'taskId=[0-9]+' | head -1 | cut -d= -f2); echo "SMOKE task $TASK"
+adb shell am stack remove "$TASK" >/dev/null 2>&1; sleep 3
+running "service survives swiping the app away"
+move 30
+[ "$(adb shell pidof $P)" = "$PID" ] && ok "same process" || bad "process was restarted"
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 4
+see 0.1[2-9] "recording went on after swiping away"
+echo "SMOKE standing still"; sleep 85
+see 'Auto-pause' "auto-pause"
+running "service runs during auto-pause"
+tap Resume; tap Pause; see Resume "user pause"
+service | grep -q WalkService && bad "service stopped on pause" || ok "service stopped on pause"
+tap Finish; tap Finish; see Start "finished"
+tap History; see steps "saved to history"
+tap Settings; adb shell input swipe 500 1200 500 500; sleep 1; tap 'Start automatically'; echo "SMOKE screen: $(texts)"
+adb logcat -d > logcat.txt
+grep -E 'FATAL|AndroidRuntime: |OpenWalk|flutter :|E/flutter|ForegroundService.*Exception' logcat.txt | head -40
+grep -qE 'FATAL EXCEPTION|E flutter' logcat.txt && bad "errors in the log" || ok "no errors in the log"
+exit $FAILED
