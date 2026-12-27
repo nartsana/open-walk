@@ -16,6 +16,7 @@ class MainActivity : FlutterActivity() {
             engine ?: FlutterEngine(context).also {
                 val messenger = it.dartExecutor.binaryMessenger
                 EventChannel(messenger, "open_walk/steps").setStreamHandler(StepCounter(context))
+                EventChannel(messenger, "open_walk/gps").setStreamHandler(GpsUpdates(context))
                 MethodChannel(messenger, "open_walk/service")
                     .setMethodCallHandler(ServiceCalls(context))
                 engine = it

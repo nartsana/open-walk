@@ -56,6 +56,10 @@ class DistanceTracker {
   double _confirmedMeters;
   double _confirmedMaxSpeed;
 
+  /// Speed between the last two counted points. Unlike the speed reported by
+  /// GPS, it cannot be wrong on some phones only.
+  double lastLegSpeed = 0;
+
   GeoFix? _anchor;
   int _jumps = 0;
   final List<double> _speeds = [];
@@ -94,6 +98,7 @@ class DistanceTracker {
     }
     _jumps = 0;
     meters += moved;
+    lastLegSpeed = moved / seconds;
     _anchor = fix;
     return true;
   }

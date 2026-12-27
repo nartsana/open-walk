@@ -19,6 +19,7 @@ class DeviceSensors implements WalkSensors {
   final Locale? Function()? locale;
 
   static const _service = MethodChannel('open_walk/service');
+  static const _gpsChannel = EventChannel('open_walk/gps');
   static const _stepChannel = EventChannel('open_walk/steps');
 
   @override
@@ -52,21 +53,26 @@ class DeviceSensors implements WalkSensors {
   Future<bool> isGpsOn() => Geolocator.isLocationServiceEnabled();
 
   @override
-  Stream<GeoFix> positions(GpsMode mode) => Geolocator.getPositionStream(
-        locationSettings: AndroidSettings(
-          accuracy: LocationAccuracy.best,
-          intervalDuration: mode.interval,
-          // Works without Google services and without the internet.
-          forceLocationManager: true,
-        ),
-      ).map((p) => GeoFix(
-            latitude: p.latitude,
-            longitude: p.longitude,
-            accuracy: p.accuracy,
-            time: p.timestamp,
-            speed: p.speed,
-            altitude: p.altitude,
-          ));
+  Stream<GeoFix> positions(GpsMode mode) => _gpsChannel
+          .receiveBroadcastStream(mode.interval.inMilliseconds)
+          .map((event) {
+        final [
+          latitude as double,
+          longitude as double,
+          accuracy as double,
+          time as int,
+          speed as double,
+          altitude as double,
+        ] = event as List;
+        return GeoFix(
+          latitude: latitude,
+          longitude: longitude,
+          accuracy: accuracy,
+          time: DateTime.fromMillisecondsSinceEpoch(time),
+          speed: speed,
+          altitude: altitude,
+        );
+      });
 
   // Not an async* function: cancelling one waits for its next event, so the
   // Pause button would hang while the user stands still.

@@ -20,6 +20,7 @@ move() { # seconds
 
 adb install -r "$1" >/dev/null && ok installed
 adb logcat -c
+adb shell dumpsys sensorservice | grep -i step | head -3
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACTIVITY_RECOGNITION POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$p 2>/dev/null; done
 adb shell settings put secure location_mode 3
 adb shell cmd location set-location-enabled true 2>/dev/null
@@ -47,8 +48,8 @@ tap Resume; tap Pause; see Resume "user pause"
 service | grep -q WalkService && bad "service stopped on pause" || ok "service stopped on pause"
 tap Finish; tap Finish; see Start "finished"
 tap History; see steps "saved to history"
-tap Settings; adb shell input swipe 500 1200 500 500; sleep 1; tap 'Start automatically'; echo "SMOKE screen: $(texts)"
+tap Settings; adb shell input swipe 500 1200 500 500; sleep 1; tap 'Start automatically'; sleep 1; see 'no step sensor|permanent notification' "automatic start is explained"
 adb logcat -d > logcat.txt
-grep -E 'FATAL|AndroidRuntime: |OpenWalk|flutter :|E/flutter|ForegroundService.*Exception' logcat.txt | head -40
+grep -E 'FATAL|OpenWalk|flutter :|E/flutter|ForegroundService.*Exception' logcat.txt | head -40
 grep -qE 'FATAL EXCEPTION|E flutter' logcat.txt && bad "errors in the log" || ok "no errors in the log"
 exit $FAILED

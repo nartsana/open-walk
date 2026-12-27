@@ -31,12 +31,12 @@ void main() {
 
   /// Simulates [seconds] of movement in steps of five seconds.
   Future<void> live(int seconds,
-      {double speed = 0, int stepsPer5s = 0}) async {
+      {double speed = 0, int stepsPer5s = 0, double? reported}) async {
     for (var t = 0; t < seconds; t += 5) {
       now = now.add(const Duration(seconds: 5));
       north += speed * 5;
       if (stepsPer5s > 0) sensors.step(stepsPer5s, now);
-      sensors.gps.add(fixAt(north, now, speed: speed));
+      sensors.gps.add(fixAt(north, now, speed: reported ?? speed));
       await pumpEventQueue();
       await recorder.tick();
       await pumpEventQueue();
@@ -99,6 +99,13 @@ void main() {
       expect(recorder.walk.meters, closeTo(840, 40));
     });
   }
+
+  test('a wrong speed from GPS does not turn walking into a ride', () async {
+    await recorder.start();
+    await live(300, speed: 1.4, reported: 5);
+    expect(recorder.status, WalkStatus.recording);
+    expect(recorder.walk.meters, closeTo(420, 20));
+  });
 
   test('running is not a vehicle', () async {
     await recorder.start();

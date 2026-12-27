@@ -33,7 +33,7 @@ class WalkRecorder extends ChangeNotifier {
   /// Faster movement (9 km/h) without steps is a vehicle: runners do step.
   static const _vehicleSpeed = 2.5;
   static const _vehicleWithoutSteps = Duration(seconds: 20);
-  static const _vehicleFixes = 3;
+  static const _vehicleConfirm = Duration(seconds: 5);
 
   /// A walk that began by itself also ends by itself after such a stop.
   static const _autoFinishAfter = Duration(minutes: 10);
@@ -65,7 +65,8 @@ class WalkRecorder extends ChangeNotifier {
 
   late DateTime _lastStep;
   late DateTime _lastMove;
-  int _fastFixes = 0;
+  GeoFix? _fastSince;
+  bool _inVehicle = false;
   bool _startedByItself = false;
   List<StepEvent> _stepsInPause = [];
 
@@ -238,7 +239,8 @@ class WalkRecorder extends ChangeNotifier {
   Future<void> _startGps({required bool ask}) async {
     await _gps?.cancel();
     _gps = null;
-    _fastFixes = 0;
+    _fastSince = null;
+    _inVehicle = false;
     final access = await sensors.location(ask: ask);
     // Only now it is known which permissions the notification may rely on.
     await sensors.showBackgroundWork(BackgroundWork.recording, keepAwake: true);
@@ -311,27 +313,40 @@ class WalkRecorder extends ChangeNotifier {
         !stepsDenied &&
         fix.speed > _vehicleSpeed &&
         now.difference(_lastStep) >= _vehicleWithoutSteps;
-    if (looksLikeVehicle) {
-      if (++_fastFixes == _vehicleFixes) {
-        // Take back the distance made since the last sign of walking.
-        _tracker.rollBack();
-        _newPoints.removeWhere((p) => p.time.isAfter(_lastMove));
-        if (_autoPauseEnabled) {
-          _enqueue(() => _pauseByItself(AutoPauseReason.vehicle));
-        }
+    if (!looksLikeVehicle) {
+      _fastSince = null;
+      _inVehicle = false;
+    } else if (!_inVehicle && _confirmsVehicle(fix)) {
+      _inVehicle = true;
+      // Take back the distance made since the last sign of walking.
+      _tracker.rollBack();
+      _tracker.breakTrack();
+      _newPoints.removeWhere((p) => p.time.isAfter(_lastMove));
+      if (_autoPauseEnabled) {
+        _enqueue(() => _pauseByItself(AutoPauseReason.vehicle));
       }
-      if (_fastFixes >= _vehicleFixes) _tracker.breakTrack();
-    } else {
-      _fastFixes = 0;
+    }
+    if (!_inVehicle) {
       final before = _tracker.meters;
       if (_tracker.add(fix)) _newPoints.add(fix);
       // Steps are not felt, for example, when the phone is in a pram.
-      if (_tracker.meters > before && fix.speed <= _vehicleSpeed) {
+      if (_tracker.meters > before && _tracker.lastLegSpeed <= _vehicleSpeed) {
         _lastMove = now;
         _tracker.confirm();
       }
     }
     notifyListeners();
+  }
+
+  /// Some phones report a wrong speed, so the real movement is checked too.
+  bool _confirmsVehicle(GeoFix fix) {
+    final since = _fastSince ??= fix;
+    final time = fix.time.difference(since.time);
+    if (time < _vehicleConfirm) return false;
+    final speed = distanceBetween(since, fix) / time.inMilliseconds * 1000;
+    if (speed > _vehicleSpeed * 0.8) return true;
+    _fastSince = fix;
+    return false;
   }
 
   // Automatic pause.
