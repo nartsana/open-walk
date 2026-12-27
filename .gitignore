@@ -15,3 +15,6 @@ key.properties
 /open-walk.apk
 /screen.png
 /logcat.txt
+/open-walk-*.apk
+/update.json
+/notes.txt

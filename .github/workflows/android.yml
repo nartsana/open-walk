@@ -81,10 +81,4 @@ jobs:
         run: |
           gh release delete dev --cleanup-tag --yes || true
           gh release create dev open-walk.apk open-walk-arm64.apk open-walk-arm.apk update.json \
-            --prerelease --target "$GITHUB_SHA" --title "Open Walk $VERSION" \
-            --notes "$(python3 -c "import json;d=json.load(open('update.json'))['notes'];print(d['ru']+'
-
-'+d['en'])")
-
-          open-walk.apk works on every phone. The other files are for updates inside the app."
-
+            --prerelease --target "$GITHUB_SHA" --title "Open Walk $VERSION" --notes-file notes.txt

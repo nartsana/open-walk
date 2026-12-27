@@ -22,3 +22,10 @@ for item in files:
     }
 pathlib.Path("update.json").write_text(
     json.dumps(result, ensure_ascii=False, indent=2), "utf-8")
+pathlib.Path("notes.txt").write_text(
+    f"""{result["notes"]["ru"]}
+
+{result["notes"]["en"]}
+
+open-walk.apk works on every phone. The other files are for updates inside the app.
+""", "utf-8")
