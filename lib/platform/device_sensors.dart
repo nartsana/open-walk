@@ -54,6 +54,8 @@ class DeviceSensors implements WalkSensors {
             notificationTitle: texts.title,
             notificationText: texts.text,
             notificationChannelName: 'Open Walk',
+            notificationIcon:
+                const AndroidResource(name: 'ic_notification'),
             enableWakeLock: true,
             setOngoing: true,
           ),
