@@ -80,7 +80,11 @@ void main() {
               reason: 'the map must not be downloaded without consent');
         }
         if (i == 3) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -200));
+          await tester.pumpAndSettle();
           expect(find.byType(BarChart), findsOneWidget);
+          await tester.drag(find.byType(ListView).last, const Offset(0, 600));
+          await tester.pumpAndSettle();
           for (final chip in [2, 3, 0]) {
             await tester.tap(find.byType(ChoiceChip).at(chip));
             await tester.pumpAndSettle();
