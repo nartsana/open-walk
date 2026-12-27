@@ -5,6 +5,7 @@ import 'package:open_walk/core/route.dart';
 import 'package:open_walk/core/walk.dart';
 import 'package:open_walk/core/walk_announcer.dart';
 import 'package:open_walk/core/walk_recorder.dart';
+import 'package:open_walk/features/award_view.dart';
 import 'package:open_walk/l10n/app_localizations.dart';
 import 'package:flutter/widgets.dart' show Locale;
 
@@ -103,7 +104,9 @@ void main() {
           alerts: alerts,
           options: () => options,
           goal: () => goal,
-          texts: () => lookupAppLocalizations(Locale(language)));
+          texts: () => lookupAppLocalizations(Locale(language)),
+          awardName: awardName,
+          now: () => now);
       await recorder.start();
     });
     tearDown(() {
@@ -146,6 +149,21 @@ void main() {
       await walk(800, direction: -1);
       expect(alerts.notified, ['Пора возвращаться', 'Цель выполнена']);
       expect(alerts.spoken, isEmpty);
+    });
+
+    test('tells about new awards once', () async {
+      await walk(5100);
+      await recorder.finish();
+      await pumpEventQueue();
+      expect(alerts.notified.last, 'Новая награда');
+      expect(alerts.spoken.last,
+          'Новая награда. Первая прогулка. 5 км за прогулку');
+      final count = alerts.notified.length;
+      await recorder.start();
+      await walk(100);
+      await recorder.finish();
+      await pumpEventQueue();
+      expect(alerts.notified, hasLength(count));
     });
 
     test('says only what is chosen', () async {

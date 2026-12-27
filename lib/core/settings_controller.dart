@@ -97,6 +97,23 @@ class SettingsController extends ChangeNotifier {
   Future<void> setPermissionsExplained() =>
       _save(_prefs.setBool('permissionsExplained', true));
 
+  /// Looking for a new version without being asked, once a day.
+  bool get autoUpdate => _prefs.getBool('autoUpdate') ?? false;
+
+  Future<void> setAutoUpdate(bool value) =>
+      _save(_prefs.setBool('autoUpdate', value));
+
+  /// Returns true at most once a day.
+  bool takeUpdateCheck(DateTime now) {
+    final last = _prefs.getInt('updateCheckedAt') ?? 0;
+    final passed = now.millisecondsSinceEpoch - last;
+    if (!autoUpdate || passed >= 0 && passed < 86400000) return false;
+    _prefs.setInt('updateCheckedAt', now.millisecondsSinceEpoch);
+    return true;
+  }
+
+  Future<void> clear() => _save(_prefs.clear());
+
   Future<void> setLocale(Locale? value) => _save(value == null
       ? _prefs.remove('language')
       : _prefs.setString('language', value.languageCode));

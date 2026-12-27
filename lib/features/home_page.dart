@@ -8,18 +8,22 @@ import '../core/walk_announcer.dart';
 import '../core/walk_recorder.dart';
 import '../core/walk_session.dart';
 import '../l10n/app_localizations.dart';
+import '../platform/updater.dart';
 import 'confirm_dialog.dart';
+import 'update_panel.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage(
       {super.key,
       required this.settings,
       required this.recorder,
-      required this.announcer});
+      required this.announcer,
+      required this.updater});
 
   final SettingsController settings;
   final WalkRecorder recorder;
   final WalkAnnouncer announcer;
+  final Updater updater;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -161,6 +165,11 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             children: [
               // Always visible, even when the numbers above need scrolling.
+              if (_recorder.status == WalkStatus.idle)
+                UpdatePanel(
+                    updater: widget.updater,
+                    recorder: _recorder,
+                    onlyNews: true),
               ..._hints(l),
               const SizedBox(height: 8),
               Row(children: _buttons(l)),

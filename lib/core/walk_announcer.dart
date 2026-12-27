@@ -2,6 +2,7 @@ import '../l10n/app_localizations.dart';
 import 'daily_goal.dart';
 import 'formatters.dart';
 import 'route.dart';
+import 'statistics.dart';
 import 'walk_recorder.dart';
 import 'walk_session.dart';
 
@@ -40,7 +41,10 @@ class WalkAnnouncer {
     required this.options,
     required this.goal,
     required this.texts,
-  }) {
+    required this.awardName,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now {
+    recorder.onFinished = _tellAboutAwards;
     recorder.addListener(_check);
   }
 
@@ -50,6 +54,9 @@ class WalkAnnouncer {
   final DailyGoal Function() goal;
   final AppLocalizations Function() texts;
 
+  final String Function(Award, AppLocalizations) awardName;
+  final DateTime Function() _now;
+
   int? _walkId;
   double _everyKm = 1;
   int _lastMark = 0;
@@ -57,6 +64,16 @@ class WalkAnnouncer {
   bool _returnTold = false;
 
   void dispose() => recorder.removeListener(_check);
+
+  Future<void> _tellAboutAwards(int walkId) async {
+    final walks = await recorder.repository.finished();
+    final awards = Statistics(walks, goal: goal(), now: _now()).awards;
+    final names = [
+      for (final MapEntry(key: award, value: walk) in awards.entries)
+        if (walk.id == walkId) awardName(award, texts()),
+    ];
+    if (names.isNotEmpty) _tell(texts().newAward, names.join('. '));
+  }
 
   void _check() {
     if (recorder.status != WalkStatus.recording) return;

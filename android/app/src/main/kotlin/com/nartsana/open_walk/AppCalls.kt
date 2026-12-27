@@ -34,6 +34,17 @@ class AppCalls(private val context: Context) : MethodChannel.MethodCallHandler {
             }
             "version" -> result.success(
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName)
+            "installed" -> {
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                @Suppress("DEPRECATION")
+                result.success(mapOf(
+                    "build" to info.versionCode,
+                    "abis" to Build.SUPPORTED_ABIS.toList(),
+                    "cache" to context.cacheDir.path))
+            }
+            "install" -> UpdateInstall.start(context, call.arguments as String) {
+                result.success(it)
+            }
             else -> result.notImplemented()
         }
     }

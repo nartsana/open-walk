@@ -1,6 +1,8 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../core/daily_goal.dart';
+import '../core/diary.dart';
 import '../core/distance_tracker.dart';
 import '../core/route.dart';
 import '../core/walk.dart';
@@ -11,14 +13,34 @@ class WalkDatabase implements WalkRepository {
 
   final Database _db;
 
+  static const _version3 = [
+    'goal_type TEXT',
+    'goal_value REAL',
+    'feeling_before INTEGER',
+    'feeling_after INTEGER',
+    'energy INTEGER',
+    'mood INTEGER',
+    'fatigue INTEGER',
+    'note TEXT',
+  ];
+
   static Future<WalkDatabase> open(
       {DatabaseFactory? factory, String? path}) async {
     final db = await (factory ?? databaseFactory).openDatabase(
       path ?? p.join(await getDatabasesPath(), 'walks.db'),
       options: OpenDatabaseOptions(
-        version: 2,
-        onUpgrade: (db, _, __) => db.execute(
-            'ALTER TABLE points ADD COLUMN segment INTEGER NOT NULL DEFAULT 0'),
+        version: 3,
+        onUpgrade: (db, old, _) async {
+          if (old < 2) {
+            await db.execute('ALTER TABLE points '
+                'ADD COLUMN segment INTEGER NOT NULL DEFAULT 0');
+          }
+          if (old < 3) {
+            for (final column in _version3) {
+              await db.execute('ALTER TABLE walks ADD COLUMN $column');
+            }
+          }
+        },
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           await db.execute('''
@@ -29,7 +51,8 @@ class WalkDatabase implements WalkRepository {
               walking_ms INTEGER NOT NULL,
               meters REAL NOT NULL,
               steps INTEGER NOT NULL,
-              max_speed REAL NOT NULL
+              max_speed REAL NOT NULL,
+              ${_version3.join(',\n')}
             )''');
           await db.execute('''
             CREATE TABLE points (
@@ -60,10 +83,15 @@ class WalkDatabase implements WalkRepository {
       _db.transaction((txn) async {
         await txn.update('walks', _toRow(walk),
             where: 'id = ?', whereArgs: [walk.id]);
-        final batch = txn.batch();
-        for (final RoutePoint(fix: point, :startsSegment) in newPoints) {
+        await _addPoints(txn, walk.id!, newPoints);
+      });
+
+  static Future<void> _addPoints(
+      Transaction txn, int walkId, List<RoutePoint> points) async {
+    final batch = txn.batch();
+    for (final RoutePoint(fix: point, :startsSegment) in points) {
           batch.insert('points', {
-            'walk_id': walk.id,
+            'walk_id': walkId,
             'time': point.time.millisecondsSinceEpoch,
             'latitude': point.latitude,
             'longitude': point.longitude,
@@ -72,7 +100,37 @@ class WalkDatabase implements WalkRepository {
             'segment': startsSegment ? 1 : 0,
           });
         }
-        await batch.commit(noResult: true);
+    await batch.commit(noResult: true);
+  }
+
+  @override
+  Future<void> saveDiary(int walkId, Diary diary) => _db.update(
+      'walks', diary.toMap(),
+      where: 'id = ?', whereArgs: [walkId]);
+
+  @override
+  Future<int> addAll(List<WalkWithRoute> walks) =>
+      _db.transaction((txn) async {
+        var added = 0;
+        for (final (:walk, :route) in walks) {
+          final same = await txn.query('walks',
+              columns: ['id'],
+              where: 'started_at = ?',
+              whereArgs: [walk.startedAt.millisecondsSinceEpoch],
+              limit: 1);
+          if (same.isNotEmpty) continue;
+          final id = await txn
+              .insert('walks', {..._toRow(walk), ...walk.diary.toMap()});
+          await _addPoints(txn, id, route);
+          added++;
+        }
+        return added;
+      });
+
+  @override
+  Future<void> deleteAll() => _db.transaction((txn) async {
+        await txn.delete('points');
+        await txn.delete('walks');
       });
 
   @override
@@ -122,6 +180,8 @@ class WalkDatabase implements WalkRepository {
         'meters': walk.meters,
         'steps': walk.steps,
         'max_speed': walk.maxSpeed,
+        'goal_type': walk.goal?.type.name,
+        'goal_value': walk.goal?.value,
       };
 
   static Walk _fromRow(Map<String, Object?> row) {
@@ -135,6 +195,8 @@ class WalkDatabase implements WalkRepository {
       meters: (row['meters'] as num).toDouble(),
       steps: row['steps'] as int,
       maxSpeed: (row['max_speed'] as num).toDouble(),
+      goal: DailyGoal.stored(row['goal_type'], row['goal_value']),
+      diary: Diary.fromMap(row),
     );
   }
 }

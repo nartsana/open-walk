@@ -4,23 +4,26 @@ import 'core/settings_controller.dart';
 import 'core/theme.dart';
 import 'core/walk_announcer.dart';
 import 'core/walk_recorder.dart';
-import 'features/empty_section.dart';
 import 'features/history_page.dart';
 import 'features/home_page.dart';
 import 'features/map_page.dart';
 import 'features/settings_page.dart';
+import 'features/stats_page.dart';
 import 'l10n/app_localizations.dart';
+import 'platform/updater.dart';
 
 class OpenWalkApp extends StatelessWidget {
   const OpenWalkApp(
       {super.key,
       required this.settings,
       required this.recorder,
-      required this.announcer});
+      required this.announcer,
+      required this.updater});
 
   final SettingsController settings;
   final WalkRecorder recorder;
   final WalkAnnouncer announcer;
+  final Updater updater;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +40,10 @@ class OpenWalkApp extends StatelessWidget {
         darkTheme: buildTheme(Brightness.dark),
         themeMode: settings.themeMode,
         home: AppShell(
-            settings: settings, recorder: recorder, announcer: announcer),
+            settings: settings,
+            recorder: recorder,
+            announcer: announcer,
+            updater: updater),
       ),
     );
   }
@@ -48,11 +54,13 @@ class AppShell extends StatefulWidget {
       {super.key,
       required this.settings,
       required this.recorder,
-      required this.announcer});
+      required this.announcer,
+      required this.updater});
 
   final SettingsController settings;
   final WalkRecorder recorder;
   final WalkAnnouncer announcer;
+  final Updater updater;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -67,7 +75,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // Waiting for a walk may begin only when the app is on the screen.
     WidgetsBinding.instance
-        .addPostFrameCallback((_) => widget.recorder.onAppResumed());
+        .addPostFrameCallback((_) => _onShown());
   }
 
   @override
@@ -78,7 +86,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) widget.recorder.onAppResumed();
+    if (state == AppLifecycleState.resumed) _onShown();
+  }
+
+  void _onShown() {
+    widget.recorder.onAppResumed();
+    if (widget.settings.takeUpdateCheck(DateTime.now())) {
+      widget.updater.check(quiet: true);
+    }
   }
 
   @override
@@ -95,13 +110,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       0 => HomePage(
           settings: widget.settings,
           recorder: widget.recorder,
-          announcer: widget.announcer),
+          announcer: widget.announcer,
+          updater: widget.updater),
       1 => MapPage(settings: widget.settings, recorder: widget.recorder),
       2 => HistoryPage(recorder: widget.recorder, settings: widget.settings),
-      3 => EmptySection(icon: Icons.bar_chart, title: l.statsEmpty),
+      3 => StatsPage(recorder: widget.recorder, settings: widget.settings),
       _ => SettingsPage(
           settings: widget.settings,
-          sensors: widget.recorder.sensors,
+          recorder: widget.recorder,
+          updater: widget.updater,
           alerts: widget.announcer.alerts),
     };
     return Scaffold(

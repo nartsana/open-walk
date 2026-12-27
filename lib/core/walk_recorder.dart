@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'auto_start_detector.dart';
+import 'daily_goal.dart';
 import 'distance_tracker.dart';
 import 'route.dart';
 import 'walk.dart';
@@ -20,6 +21,7 @@ class WalkRecorder extends ChangeNotifier {
     required this.sensors,
     required this.repository,
     WalkOptions Function()? options,
+    this.goal,
     DateTime Function()? now,
   })  : _options = options ?? (() => const WalkOptions()),
         _now = now ?? DateTime.now,
@@ -45,6 +47,12 @@ class WalkRecorder extends ChangeNotifier {
   final WalkSensors sensors;
   final WalkRepository repository;
   final WalkOptions Function() _options;
+
+  /// The current daily goal, stored with every walk.
+  final DailyGoal Function()? goal;
+
+  /// Called with the id of every finished walk.
+  void Function(int walkId)? onFinished;
   final DateTime Function() _now;
   final WalkSession _session;
 
@@ -183,6 +191,22 @@ class WalkRecorder extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Returns how many walks were added from a backup.
+  Future<int> import(List<WalkWithRoute> walks) async {
+    final added = await repository.addAll(walks);
+    await _loadToday();
+    notifyListeners();
+    return added;
+  }
+
+  /// Deletes all finished walks. Must not be called during a walk.
+  Future<void> deleteAll() => _enqueue(() async {
+        if (status != WalkStatus.idle) return;
+        await repository.deleteAll();
+        await _loadToday();
+        notifyListeners();
+      });
+
   /// The user may have changed permissions or turned GPS on in the settings,
   /// or a new day may have begun.
   Future<void> onAppResumed() => _enqueue(() async {
@@ -242,6 +266,7 @@ class WalkRecorder extends ChangeNotifier {
     _tracker = DistanceTracker();
     _steps = 0;
     _clearRoute();
+    final id = _walkId;
     _walkId = null;
     restored = false;
     _finishedByUserAt = byItself ? null : _now();
@@ -249,6 +274,7 @@ class WalkRecorder extends ChangeNotifier {
     await _updateWaiting();
     if (!waiting) await sensors.hideBackgroundWork();
     notifyListeners();
+    if (id != null) onFinished?.call(id);
   }
 
   void _clearRoute() {
@@ -528,6 +554,7 @@ class WalkRecorder extends ChangeNotifier {
       meters: _tracker.meters,
       steps: _steps,
       maxSpeed: _tracker.maxSpeed,
+      goal: goal?.call(),
     );
     final previous = _lastSave.catchError((Object _) {});
     return _lastSave = previous.then((_) => repository.save(walk, points));

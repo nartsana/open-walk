@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:open_walk/core/diary.dart';
 import 'package:open_walk/core/distance_tracker.dart';
 import 'package:open_walk/core/route.dart';
 import 'package:open_walk/core/walk.dart';
 import 'package:open_walk/core/walk_announcer.dart';
 import 'package:open_walk/core/walk_options.dart';
 import 'package:open_walk/core/walk_sensors.dart';
+import 'package:open_walk/platform/updater.dart';
 
 class FakeSensors implements WalkSensors {
   final gps = StreamController<GeoFix>.broadcast();
@@ -80,7 +82,18 @@ class MemoryRepository implements WalkRepository {
       walkingTime: w.walkingTime,
       meters: w.meters,
       steps: w.steps,
-      maxSpeed: w.maxSpeed);
+      maxSpeed: w.maxSpeed,
+      goal: w.goal,
+      diary: w.diary);
+
+  @override
+  Future<void> saveDiary(int walkId, Diary diary) async {}
+
+  @override
+  Future<int> addAll(List<WalkWithRoute> walks) async => 0;
+
+  @override
+  Future<void> deleteAll() async => walks.clear();
 
   @override
   Future<void> delete(int id) async => walks.remove(id);
@@ -98,6 +111,21 @@ class MemoryRepository implements WalkRepository {
       .where((w) =>
           w.endedAt != null && (since == null || !w.startedAt.isBefore(since)))
       .toList();
+}
+
+class FakeInstaller implements UpdateInstaller {
+  InstalledApp? app;
+  final installed_ = <String>[];
+  String? answer = 'cancelled';
+
+  @override
+  Future<InstalledApp?> installed() async => app;
+
+  @override
+  Future<String?> install(String path) async {
+    installed_.add(path);
+    return answer;
+  }
 }
 
 class FakeAlerts implements WalkAlerts {

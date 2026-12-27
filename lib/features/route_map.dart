@@ -8,6 +8,10 @@ import '../platform/phone.dart';
 
 LatLng _place(GeoFix fix) => LatLng(fix.latitude, fix.longitude);
 
+/// Forgets the viewed parts of the map.
+Future<void> deleteMapCache() =>
+    BuiltInMapCachingProvider.getOrCreateInstance().destroy(deleteCache: true);
+
 /// The route, with a map under it only if the user has allowed downloading it.
 class RouteMap extends StatefulWidget {
   const RouteMap({

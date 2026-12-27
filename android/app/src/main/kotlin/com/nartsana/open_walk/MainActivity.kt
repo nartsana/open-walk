@@ -1,6 +1,8 @@
 package com.nartsana.open_walk
 
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -20,6 +22,7 @@ class MainActivity : FlutterActivity() {
                 MethodChannel(messenger, "open_walk/service")
                     .setMethodCallHandler(ServiceCalls(context))
                 MethodChannel(messenger, "open_walk/app").setMethodCallHandler(AppCalls(context))
+                MethodChannel(messenger, "open_walk/files").setMethodCallHandler(FileCalls)
                 engine = it
             }
     }
@@ -28,6 +31,21 @@ class MainActivity : FlutterActivity() {
         engine(context.applicationContext)
 
     override fun shouldDestroyEngineWithHost() = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        FileCalls.activity = this
+    }
+
+    override fun onDestroy() {
+        if (FileCalls.activity === this) FileCalls.activity = null
+        super.onDestroy()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        FileCalls.onActivityResult(this, requestCode, resultCode, data)
+    }
 
     override fun onStart() {
         super.onStart()

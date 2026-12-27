@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_walk/app.dart';
+import 'package:open_walk/features/award_view.dart';
+import 'package:open_walk/features/bar_chart.dart';
 import 'package:open_walk/platform/phone.dart';
+import 'package:open_walk/platform/updater.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:open_walk/core/settings_controller.dart';
 import 'package:open_walk/core/route.dart';
@@ -28,9 +31,13 @@ Future<SettingsController> pumpApp(
       alerts: FakeAlerts(),
       options: () => settings.voice,
       goal: () => settings.goal,
-      texts: () => currentTexts(settings.locale));
+      texts: () => currentTexts(settings.locale),
+      awardName: awardName);
   await tester.pumpWidget(OpenWalkApp(
-      settings: settings, recorder: recorder, announcer: announcer));
+      settings: settings,
+      recorder: recorder,
+      announcer: announcer,
+      updater: Updater(installer: FakeInstaller())));
   await tester.pumpAndSettle();
   return settings;
 }
@@ -70,10 +77,34 @@ void main() {
           expect(find.byType(TileLayer), findsNothing,
               reason: 'the map must not be downloaded without consent');
         }
+        if (i == 3) {
+          expect(find.byType(BarChart), findsOneWidget);
+          for (final chip in [2, 3, 0]) {
+            await tester.tap(find.byType(ChoiceChip).at(chip));
+            await tester.pumpAndSettle();
+            await tester.drag(
+                find.byType(ListView).last, const Offset(0, -3000));
+            await tester.pumpAndSettle();
+            expect(find.byType(AwardView), findsWidgets);
+            expect(tester.takeException(), isNull);
+            await tester.drag(
+                find.byType(ListView).last, const Offset(0, 6000));
+            await tester.pumpAndSettle();
+          }
+        }
+        if (i == 4) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -6000));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
         if (i == 2) {
           await tester.tap(find.byType(ListTile).first);
           await tester.pumpAndSettle();
           expect(find.byType(FlutterMap), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
+          await tester.pumpAndSettle();
+          expect(find.byType(TextField), findsOneWidget);
           expect(tester.takeException(), isNull);
           await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();

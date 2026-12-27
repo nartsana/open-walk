@@ -24,7 +24,6 @@
   "mapEmpty": "Your route will appear here",
   "historyEmpty": "No walks yet",
   "statsEmpty": "Statistics will appear after your first saved walk",
-  "comingSoon": "This section is under development",
   "dailyGoal": "Daily goal",
   "goalType": "Measure by",
   "goalDistance": "Kilometres",
@@ -38,7 +37,7 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "privacy": "Privacy",
-  "privacyText": "No registration, ads or analytics. Your data stays on this phone. The network is used only for the map, if you turn it on.",
+  "privacyText": "No registration, ads or analytics. Your data stays on this phone. The internet is used only for the map, if you turn it on, and for checking for updates.",
   "today": "Today",
   "thisWalk": "This walk",
   "currentSpeed": "Current speed",
@@ -87,7 +86,7 @@
   "routeWithoutMap": "The route is shown without a map.",
   "showMap": "Show the map",
   "onlineMap": "OpenStreetMap map",
-  "onlineMapText": "Needs the internet. Turned off, the app does not use the network.",
+  "onlineMapText": "Needs the internet. Without it the route is drawn as a line.",
   "onlineMapExplanation": "Pictures of the map are downloaded from the OpenStreetMap servers. They will see your IP address and which area you are viewing.\n\nYour walks, steps and routes are not sent anywhere.\n\nPlaces you have viewed are kept on the phone for a while and can open without the internet.",
   "toStart": "Back to the start",
   "toReturnPoint": "Back to your point",
@@ -195,6 +194,136 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "periodDay": "Day",
+  "periodWeek": "Week",
+  "periodMonth": "Month",
+  "periodYear": "Year",
+  "periodCustom": "Custom",
+  "periodPrevious": "Earlier",
+  "periodNext": "Later",
+  "chartHintDays": "Dark bars are days with the goal reached. Tap a bar for details.",
+  "chartHint": "Tap a bar for details",
+  "calendarHint": "Circle: there was a walk. Filled: the goal was reached. Tap a day to open it.",
+  "walksCount": "Walks",
+  "goalsCompleted": "Days with the goal reached",
+  "records": "Personal records",
+  "recordWalk": "Longest walk",
+  "recordTime": "Longest time",
+  "recordSpeed": "Best average speed",
+  "recordSteps": "Most steps in a day",
+  "recordDay": "Most distance in a day",
+  "streakBest": "Best streak",
+  "streakHint": "Reach the daily goal to begin a streak",
+  "streakDays": "{count, plural, =0{No streak yet} one{1 day in a row} other{{count} days in a row}}",
+  "awards": "Awards",
+  "newAward": "New award",
+  "awardEarned": "Earned",
+  "awardNotEarned": "Not earned yet",
+  "awardWalks": "{count, plural, one{First walk} other{{count} walks}}",
+  "awardTotalKm": "{value} km in total",
+  "awardWalkKm": "{value} km in one walk",
+  "awardDaySteps": "{value} steps in a day",
+  "awardStreak": "{count, plural, one{1 day streak} other{{count} days in a row}}",
+  "diary": "Diary",
+  "diaryHint": "Everything here is optional. Tap a mark again to remove it.",
+  "feelingBefore": "Feeling before the walk",
+  "feelingAfter": "Feeling after the walk",
+  "mood": "Mood",
+  "energy": "Energy, 1 to 5",
+  "fatigue": "Tiredness, 1 to 5",
+  "note": "Notes",
+  "data": "Your data",
+  "exportCsv": "Export statistics",
+  "exportCsvText": "A CSV table for Excel, with the diary",
+  "exportGpx": "Export the route (GPX)",
+  "backup": "Save a backup",
+  "backupText": "All walks, routes and the diary in one file. It is not encrypted: keep it in a safe place.",
+  "restoreBackup": "Restore from a backup",
+  "restoreBackupText": "Adds the missing walks, deletes nothing",
+  "restoredWalks": "{count, plural, =0{Nothing new in the backup} one{1 walk added} other{{count} walks added}}",
+  "backupDamaged": "This is not an Open Walk backup, or the file is damaged",
+  "fileSaved": "File saved",
+  "fileFailed": "Could not work with the file",
+  "deleteAll": "Delete everything",
+  "deleteAllHint": "Walks, routes, diary and settings",
+  "deleteAllText": "All walks, routes, diary entries and settings will be deleted from this phone. Without a backup they cannot be restored.",
+  "deletedAll": "Everything has been deleted",
+  "finishWalkFirst": "Finish the walk first",
+  "csvDate": "Date",
+  "csvStart": "Start",
+  "csvEnd": "End",
+  "unitMb": "MB",
+  "updateCheck": "Check for updates",
+  "updateChecking": "Checking…",
+  "updateNone": "You have the latest version",
+  "updateAvailable": "Version {version} is available, {size}",
+  "updateNow": "Update",
+  "updateDownloading": "Downloading the update…",
+  "updateInstalling": "Confirm the installation in the system window. Your walks will stay.",
+  "updatePermission": "Allow Open Walk to install apps, come back and press Update again. The file is already downloaded.",
+  "updateFailed": "It did not work. Check the internet and try again: the download will continue from where it stopped.",
+  "updateFinishWalk": "Finish the walk to update.",
+  "autoUpdate": "Check for updates once a day",
+  "autoUpdateText": "Asks GitHub about a new version when you open the app",
+  "@streakDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@awardWalks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@awardStreak": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@restoredWalks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@awardTotalKm": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@awardWalkKm": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@awardDaySteps": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
       }
     }
   }

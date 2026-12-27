@@ -21,6 +21,14 @@ class DailyGoal {
   DailyGoal(this.type, double value)
       : value = value.clamp(type.min, type.max).toDouble();
 
+  /// Null if nothing valid was stored.
+  static DailyGoal? stored(Object? type, Object? value) {
+    final known = GoalType.values.asNameMap()[type];
+    return known == null || value is! num
+        ? null
+        : DailyGoal(known, value.toDouble());
+  }
+
   final GoalType type;
   final double value;
 

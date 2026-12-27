@@ -5,21 +5,29 @@ import '../core/formatters.dart';
 import '../core/settings_controller.dart';
 import '../core/walk_announcer.dart';
 import '../core/walk_options.dart';
+import '../core/walk_recorder.dart';
 import '../core/walk_sensors.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/phone.dart';
+import '../platform/updater.dart';
 import 'confirm_dialog.dart';
+import 'data_section.dart';
 import 'map_page.dart';
+import 'update_panel.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage(
       {super.key,
       required this.settings,
-      required this.sensors,
+      required this.recorder,
+      required this.updater,
       required this.alerts});
 
   final SettingsController settings;
-  final WalkSensors sensors;
+  final WalkRecorder recorder;
+  final Updater updater;
+
+  WalkSensors get sensors => recorder.sensors;
   final WalkAlerts alerts;
 
   Future<void> _testVoice(BuildContext context) async {
@@ -240,6 +248,9 @@ class SettingsPage extends StatelessWidget {
               onChanged: settings.setThemeMode,
             ),
             const Divider(height: 32),
+            _Header(l.data),
+            DataSection(recorder: recorder, settings: settings),
+            const Divider(height: 32),
             _Header(l.privacy),
             Text(l.privacyText),
             const Divider(height: 32),
@@ -252,6 +263,14 @@ class SettingsPage extends StatelessWidget {
                 trailing: const Icon(Icons.open_in_new),
                 onTap: () => Phone.openUrl(Phone.downloadPage),
               ),
+            UpdatePanel(updater: updater, recorder: recorder),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.autoUpdate),
+              subtitle: Text(l.autoUpdateText),
+              value: settings.autoUpdate,
+              onChanged: settings.setAutoUpdate,
+            ),
             ),
           ],
         );

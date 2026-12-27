@@ -69,11 +69,14 @@ class _HistoryPageState extends State<HistoryPage> {
             ].join(' · '),
           ].join('\n')),
           isThreeLine: true,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => WalkPage(
-                  walk: walk,
-                  repository: widget.recorder.repository,
-                  settings: widget.settings))),
+          onTap: () async {
+            await Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => WalkPage(
+                    walk: walk,
+                    repository: widget.recorder.repository,
+                    settings: widget.settings)));
+            await _load(); // the diary may have changed
+          },
           trailing: IconButton(
             tooltip: l.delete,
             icon: const Icon(Icons.delete_outline),

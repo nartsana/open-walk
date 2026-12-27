@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../core/exports.dart';
 import '../core/formatters.dart';
 import '../core/route.dart';
 import '../core/settings_controller.dart';
 import '../core/walk.dart';
 import '../l10n/app_localizations.dart';
+import '../platform/files.dart';
+import 'diary_editor.dart';
 import 'map_page.dart';
 import 'route_map.dart';
 
@@ -34,6 +37,27 @@ class _WalkPageState extends State<WalkPage> {
     widget.repository.route(widget.walk.id!).then((route) {
       if (mounted) setState(() => _route = route);
     });
+  }
+
+  Future<void> _exportGpx() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final walk = widget.walk;
+    final name = walk.startedAt
+        .toIso8601String()
+        .substring(0, 16)
+        .replaceAll(':', '-')
+        .replaceAll('T', '-');
+    String? text;
+    try {
+      final saved = await Files.save('open-walk-$name.gpx',
+          'application/gpx+xml', walkToGpx(walk, _route!));
+      if (saved) text = l.fileSaved;
+    } catch (e) {
+      debugPrint('GPX: $e');
+      text = l.fileFailed;
+    }
+    if (text != null) messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
@@ -73,7 +97,15 @@ class _WalkPageState extends State<WalkPage> {
       appBar: AppBar(
           title: Text(DateFormat.yMMMd(l.localeName)
               .add_Hm()
-              .format(walk.startedAt))),
+              .format(walk.startedAt)),
+          actions: [
+            if (route != null && route.isNotEmpty)
+              IconButton(
+                tooltip: l.exportGpx,
+                icon: const Icon(Icons.ios_share),
+                onPressed: _exportGpx,
+              ),
+          ]),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: widget.settings,
@@ -99,6 +131,11 @@ class _WalkPageState extends State<WalkPage> {
                   trailing: Text(value,
                       style: Theme.of(context).textTheme.titleMedium),
                 ),
+              DiaryEditor(
+                diary: walk.diary,
+                onChanged: (diary) =>
+                    widget.repository.saveDiary(walk.id!, diary),
+              ),
               if (totals.meters > 0)
                 Padding(
                   padding: const EdgeInsets.all(16),

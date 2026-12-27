@@ -1,12 +1,13 @@
 name: open_walk
 description: Free offline walking tracker without ads, accounts or tracking.
 publish_to: none
-version: 0.4.0+5
+version: 0.5.0+6
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
 
 dependencies:
+  crypto: ^3.0.6
   flutter:
     sdk: flutter
   flutter_localizations:

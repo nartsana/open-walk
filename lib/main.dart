@@ -5,8 +5,10 @@ import 'app.dart';
 import 'core/settings_controller.dart';
 import 'core/walk_announcer.dart';
 import 'core/walk_recorder.dart';
+import 'features/award_view.dart';
 import 'platform/device_sensors.dart';
 import 'platform/phone.dart';
+import 'platform/updater.dart';
 import 'platform/walk_database.dart';
 
 Future<void> main() async {
@@ -17,6 +19,7 @@ Future<void> main() async {
     sensors: DeviceSensors(locale: () => settings.locale),
     repository: await WalkDatabase.open(),
     options: () => settings.walkOptions,
+    goal: () => settings.goal,
   );
   await recorder.init();
   final phone = Phone(() => settings.locale);
@@ -26,11 +29,13 @@ Future<void> main() async {
     options: () => settings.voice,
     goal: () => settings.goal,
     texts: () => currentTexts(settings.locale),
+    awardName: awardName,
   );
   settings.addListener(recorder.onOptionsChanged);
   runApp(OpenWalkApp(
     settings: settings,
     recorder: recorder,
     announcer: announcer,
+    updater: Updater(),
   ));
 }

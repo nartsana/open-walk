@@ -1,6 +1,8 @@
 #!/bin/bash
 # Runs the release APK on an emulator: a walk with simulated GPS, screen off,
-# the app swiped away, and auto-pause. Usage: tool/smoke_test.sh open-walk.apk
+# the app swiped away, and auto-pause. Then an
+# update from a local server.
+# Usage: tool/smoke_test.sh open-walk.apk folder-with-new.apk-and-update.json
 P=com.nartsana.open_walk
 FAILED=0
 ok()   { echo "SMOKE ok: $1"; }
@@ -14,6 +16,8 @@ tap()  { # by the beginning of a label
 see()  { local t; t=$(texts); if echo "$t" | grep -qE "$1"; then ok "$2"; else bad "$2"; fi; echo "SMOKE screen: $t"; }
 service() { adb shell dumpsys activity services $P | grep -E 'ServiceRecord|isForeground|foregroundServiceType|types='; }
 running() { service | grep -q 'WalkService' && ok "$1" || bad "$1"; }
+find_down() { # scrolls until a label is on the screen
+  for _ in $(seq 25); do ui | grep -qE "(text|content-desc)=\"$1" && return; adb shell input swipe 500 1500 500 700 300; sleep 1; done; bad "cannot find $1"; }
 N=0
 move() { # seconds
   for _ in $(seq "$1"); do N=$((N+1)); adb emu geo fix 37.0 "$(awk "BEGIN{printf \"%.7f\", 55+$N*1.4/111195}")" 150 10 2.7 >/dev/null; sleep 1; done; }
@@ -54,8 +58,22 @@ tap Finish; tap Finish; see Start "finished"
 tap History; see steps "saved to history"
 tap 0; see Pace "walk details"; adb shell input keyevent KEYCODE_BACK; sleep 1
 tap Settings; adb shell input swipe 500 1200 500 500; sleep 1; tap 'Start automatically'; sleep 1; see 'no step sensor|permanent notification' "automatic start is explained"
-adb shell input swipe 500 1500 500 100 100; adb shell input swipe 500 1500 500 100 100; adb shell input swipe 500 1500 500 100 100; sleep 2
-see 'Version 0' "version is shown"
+sleep 10
+find_down 'Save a backup'; tap 'Save a backup'; sleep 3; tap '(SAVE|Save)'; see 'File saved|Save a backup' "backup dialog works"
+adb shell ls -l /sdcard/Download | grep open-walk && ok "backup file exists" || bad "backup file exists"
+find_down 'Version 0'; see 'Version 0' "version is shown"
+tap Stats; see 'in a row|No streak' "statistics"
+adb exec-out screencap -p > screen.png
+(cd "$2" && python3 -m http.server 8000 >/dev/null 2>&1) & SERVER=$!
+adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
+tap Settings; find_down 'Check for updates'; tap 'Check for updates'; sleep 3; find_down 'Update"'
+see '9.9.9' "update is found"
+tap 'Update"'; sleep 12; echo "SMOKE screen: $(texts)"
+tap '(INSTALL|Install|UPDATE|Update)"'; sleep 15
+adb shell dumpsys package $P | grep -q 'versionCode=1002' && ok "updated inside the app" || { bad "updated inside the app"; echo "SMOKE screen: $(texts)"; }
+kill $SERVER
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+tap History; see steps "walks survived the update"
 adb logcat -d > logcat.txt
 grep -E 'FATAL|OpenWalk|flutter :|E/flutter|ForegroundService.*Exception' logcat.txt | head -40
 grep -qE 'FATAL EXCEPTION|E flutter' logcat.txt && bad "errors in the log" || ok "no errors in the log"
