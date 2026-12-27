@@ -66,7 +66,7 @@ tap Stats; see 'in a row|No streak' "statistics"
 adb exec-out screencap -p > screen.png
 (cd "$2" && python3 -m http.server 8000 >/dev/null 2>&1) & SERVER=$!
 adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
-tap Settings; find_down 'Check for updates'; tap 'Check for updates'; sleep 3; find_down 'Update"'
+tap Settings; find_down 'Check for updates"'; tap 'Check for updates"'; sleep 3; find_down 'Update"'
 see '9.9.9' "update is found"
 tap 'Update"'; sleep 12; echo "SMOKE screen: $(texts)"
 tap '(INSTALL|Install|UPDATE|Update)"'; sleep 15
