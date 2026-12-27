@@ -35,10 +35,16 @@ class WalkService : Service() {
         private var text = ""
         private var wakeLockNeeded = false
 
+        // Android crashes an app that stops such a service before it has shown
+        // its notification, so a stop requested too early is postponed.
+        private var starting = false
+        private var stopWhenStarted = false
+
         fun show(context: Context, title: String, text: String, wakeLock: Boolean): Boolean {
             this.title = title
             this.text = text
             wakeLockNeeded = wakeLock
+            stopWhenStarted = false
             val running = instance
             // Android forbids starting such a service from the background, but
             // one that already runs may be updated.
@@ -51,6 +57,7 @@ class WalkService : Service() {
                 val intent = Intent(context, WalkService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
                 else context.startService(intent)
+                starting = true
                 true
             } catch (e: Exception) {
                 Log.w("OpenWalk", "Cannot start the service", e)
@@ -59,6 +66,10 @@ class WalkService : Service() {
         }
 
         fun hide(context: Context) {
+            if (starting) {
+                stopWhenStarted = true
+                return
+            }
             context.stopService(Intent(context, WalkService::class.java))
         }
 
@@ -104,6 +115,11 @@ class WalkService : Service() {
             updateWakeLock()
         } catch (e: Exception) {
             Log.w("OpenWalk", "Cannot show the service", e)
+            stopSelf()
+        }
+        starting = false
+        if (stopWhenStarted) {
+            stopWhenStarted = false
             stopSelf()
         }
         // If Android kills the app, the saved walk is restored on next launch.

@@ -352,7 +352,8 @@ class WalkRecorder extends ChangeNotifier {
           if (_standsStill) await _pauseByItself(AutoPauseReason.still);
         });
       }
-      if (++_ticks.isEven) return _save();
+      _ticks++;
+      if (_ticks.isEven) return _save();
       return;
     }
     if (autoPause == null) return;
