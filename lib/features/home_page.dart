@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../core/formatters.dart';
 import '../core/settings_controller.dart';
 import '../core/walk_recorder.dart';
-import '../core/walk_sensors.dart';
 import '../core/walk_session.dart';
 import '../l10n/app_localizations.dart';
 import 'confirm_dialog.dart';
@@ -52,9 +51,6 @@ class _HomePageState extends State<HomePage> {
         : null;
   }
 
-  TrackingTexts _texts(AppLocalizations l) =>
-      (title: l.notificationTitle, text: l.notificationText);
-
   Future<void> _start() async {
     final l = AppLocalizations.of(context);
     if (!widget.settings.permissionsExplained) {
@@ -65,7 +61,7 @@ class _HomePageState extends State<HomePage> {
       if (!agreed) return;
       await widget.settings.setPermissionsExplained();
     }
-    await _recorder.start(_texts(l));
+    await _recorder.start();
   }
 
   Future<void> _finish() async {
@@ -183,6 +179,12 @@ class _HomePageState extends State<HomePage> {
     };
     return [
       if (_recorder.restored) _Hint(l.restored),
+      if (_recorder.waiting) _Hint(l.waitingForWalk),
+      ...switch (_recorder.autoPause) {
+        null => const [],
+        AutoPauseReason.still => [_Hint(l.autoPausedStill)],
+        AutoPauseReason.vehicle => [_Hint(l.autoPausedVehicle)],
+      },
       if (gps != null) gps,
       if (_recorder.status == WalkStatus.recording && _recorder.stepsDenied)
         _Hint(l.stepsDenied, onFix: sensors.openAppSettings),
@@ -216,8 +218,7 @@ class _HomePageState extends State<HomePage> {
       WalkStatus.paused => [
           finish,
           gap,
-          primary(l.resume, Icons.play_arrow,
-              () => _recorder.resume(_texts(l)))
+          primary(l.resume, Icons.play_arrow, _recorder.resume)
         ],
     };
   }

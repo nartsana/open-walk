@@ -52,6 +52,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Waiting for a walk may begin only when the app is on the screen.
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => widget.recorder.onAppResumed());
   }
 
   @override
@@ -80,7 +83,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       1 => EmptySection(icon: Icons.map_outlined, title: l.mapEmpty),
       2 => HistoryPage(recorder: widget.recorder),
       3 => EmptySection(icon: Icons.bar_chart, title: l.statsEmpty),
-      _ => SettingsPage(settings: widget.settings),
+      _ => SettingsPage(
+          settings: widget.settings, sensors: widget.recorder.sensors),
     };
     return Scaffold(
       appBar: AppBar(title: Text(_index == 0 ? l.appTitle : titles[_index])),

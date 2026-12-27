@@ -8,8 +8,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fakes.dart';
 
-const texts = (title: 'title', text: 'text');
-
 void main() {
   late DateTime now;
   late FakeSensors sensors;
@@ -38,17 +36,17 @@ void main() {
     sensors.gps.add(fixAt(from, now));
     wait(30);
     sensors.gps.add(fixAt(to, now));
-    sensors.stepEvents.add(50);
+    sensors.step(50);
     await pumpEventQueue();
   }
 
   test('records a walk with a pause and saves it', () async {
-    await recorder.start(texts);
+    await recorder.start();
     await walk(0, 40);
     expect(recorder.gpsStatus, GpsStatus.active);
     await recorder.pause();
     await walk(40, 80); // not counted
-    await recorder.resume(texts);
+    await recorder.resume();
     await walk(200, 240);
     await recorder.finish();
 
@@ -86,9 +84,9 @@ void main() {
 
   test('works without GPS and picks it up later', () async {
     sensors.access = LocationAccess.denied;
-    await recorder.start(texts);
+    await recorder.start();
     expect(recorder.gpsStatus, GpsStatus.denied);
-    sensors.stepEvents.add(10);
+    sensors.step(10);
     await pumpEventQueue();
     expect(recorder.walk.steps, 10);
 
@@ -98,7 +96,7 @@ void main() {
   });
 
   test('yesterday does not count towards today; delete works', () async {
-    await recorder.start(texts);
+    await recorder.start();
     await walk(0, 40);
     await recorder.finish();
     now = now.add(const Duration(days: 1));

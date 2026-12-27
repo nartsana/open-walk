@@ -2,11 +2,19 @@ import 'dart:async';
 
 import 'package:open_walk/core/distance_tracker.dart';
 import 'package:open_walk/core/walk.dart';
+import 'package:open_walk/core/walk_options.dart';
 import 'package:open_walk/core/walk_sensors.dart';
 
 class FakeSensors implements WalkSensors {
   final gps = StreamController<GeoFix>.broadcast();
-  final stepEvents = StreamController<int>.broadcast();
+  final stepEvents = StreamController<StepEvent>.broadcast();
+  final modes = <GpsMode>[];
+  BackgroundWork? work;
+  bool keepAwake = false;
+  StepSensor sensor = StepSensor.wakeUp;
+
+  void step(int count, [DateTime? time]) =>
+      stepEvents.add((count: count, time: time ?? DateTime.now()));
   LocationAccess access = LocationAccess.granted;
   bool stepsGranted = true;
   bool gpsOn = true;
@@ -20,9 +28,26 @@ class FakeSensors implements WalkSensors {
   @override
   Future<bool> isGpsOn() async => gpsOn;
   @override
-  Stream<GeoFix> positions(TrackingTexts texts) => gps.stream;
+  Stream<GeoFix> positions(GpsMode mode) {
+    modes.add(mode);
+    return gps.stream;
+  }
   @override
-  Stream<int> steps() => stepEvents.stream;
+  Stream<StepEvent> steps({Duration latency = Duration.zero}) => stepEvents.stream;
+  @override
+  Future<StepSensor> stepSensor() async => sensor;
+  @override
+  Future<bool> showBackgroundWork(BackgroundWork work,
+      {required bool keepAwake}) async {
+    this.work = work;
+    this.keepAwake = keepAwake;
+    return true;
+  }
+
+  @override
+  Future<void> hideBackgroundWork() async => work = null;
+  @override
+  Future<void> openBatterySettings() async {}
   @override
   Future<void> openAppSettings() async {}
   @override

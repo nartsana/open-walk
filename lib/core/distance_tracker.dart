@@ -34,7 +34,9 @@ double distanceBetween(GeoFix a, GeoFix b) {
 /// Turns raw GPS measurements into a walked distance, filtering out inaccurate
 /// points, sudden jumps and drift while the phone lies still.
 class DistanceTracker {
-  DistanceTracker({this.meters = 0, this.maxSpeed = 0});
+  DistanceTracker({this.meters = 0, this.maxSpeed = 0})
+      : _confirmedMeters = meters,
+        _confirmedMaxSpeed = maxSpeed;
 
   /// Less accurate points are ignored.
   static const maxAccuracy = 25.0;
@@ -50,6 +52,9 @@ class DistanceTracker {
 
   double meters;
   double maxSpeed;
+
+  double _confirmedMeters;
+  double _confirmedMaxSpeed;
 
   GeoFix? _anchor;
   int _jumps = 0;
@@ -96,8 +101,20 @@ class DistanceTracker {
   /// Smoothed speed, or null if there were no recent GPS points.
   double? currentSpeed(DateTime now) {
     final last = _lastFix;
-    if (last == null || now.difference(last).inSeconds.abs() > 15) return null;
+    if (last == null || now.difference(last).inSeconds.abs() > 25) return null;
     return _averageSpeed;
+  }
+
+  /// Call when it is certain that the user is walking.
+  void confirm() {
+    _confirmedMeters = meters;
+    _confirmedMaxSpeed = maxSpeed;
+  }
+
+  /// Takes back everything since the last [confirm].
+  void rollBack() {
+    meters = _confirmedMeters;
+    maxSpeed = _confirmedMaxSpeed;
   }
 
   /// Call on pause: the way made during a pause must not be counted.

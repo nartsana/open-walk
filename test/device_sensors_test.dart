@@ -17,10 +17,11 @@ void main() {
           sink = events;
         }));
     final counts = <int>[];
-    final subscription = DeviceSensors().steps().listen(counts.add);
+    final subscription =
+        DeviceSensors().steps().listen((e) => counts.add(e.count));
     await pumpEventQueue();
     for (final total in [5000, 5003, 5003, 5010]) {
-      sink.success(total);
+      sink.success([total, 1000]);
     }
     await pumpEventQueue();
     expect(counts, [3, 7]);

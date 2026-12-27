@@ -2,26 +2,48 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'auto_start_detector.dart';
 import 'distance_tracker.dart';
 import 'walk.dart';
+import 'walk_options.dart';
 import 'walk_sensors.dart';
 import 'walk_session.dart';
 
 enum GpsStatus { off, searching, active, approximate, denied, disabled }
+
+enum AutoPauseReason { still, vehicle }
 
 /// Records a walk: connects the timer, GPS, steps and storage.
 class WalkRecorder extends ChangeNotifier {
   WalkRecorder({
     required this.sensors,
     required this.repository,
+    WalkOptions Function()? options,
     DateTime Function()? now,
-  })  : _now = now ?? DateTime.now,
+  })  : _options = options ?? (() => const WalkOptions()),
+        _now = now ?? DateTime.now,
         _session = WalkSession(now: now);
 
-  static const _saveInterval = Duration(seconds: 10);
+  static const _tickInterval = Duration(seconds: 5);
+
+  /// This many steps within [_resumeWindow] end an automatic pause.
+  static const _stepsToResume = 8;
+  static const _resumeWindow = Duration(seconds: 20);
+
+  /// Faster movement (9 km/h) without steps is a vehicle: runners do step.
+  static const _vehicleSpeed = 2.5;
+  static const _vehicleWithoutSteps = Duration(seconds: 20);
+  static const _vehicleFixes = 3;
+
+  /// A walk that began by itself also ends by itself after such a stop.
+  static const _autoFinishAfter = Duration(minutes: 10);
+
+  /// Without a wake-up step sensor waiting for steps uses the battery.
+  static const _maxAwakePause = Duration(minutes: 30);
 
   final WalkSensors sensors;
   final WalkRepository repository;
+  final WalkOptions Function() _options;
   final DateTime Function() _now;
   final WalkSession _session;
 
@@ -33,17 +55,34 @@ class WalkRecorder extends ChangeNotifier {
   List<GeoFix> _newPoints = [];
 
   StreamSubscription<GeoFix>? _gps;
-  StreamSubscription<int>? _stepEvents;
-  Timer? _saveTimer;
-  TrackingTexts? _texts;
-  bool _busy = false;
+  StreamSubscription<StepEvent>? _stepEvents;
+  Timer? _timer;
+  int _ticks = 0;
+  Future<void> _queue = Future.value();
   Future<void> _lastSave = Future.value();
+  GpsMode? _gpsMode;
+  StepSensor _stepSensor = StepSensor.none;
+
+  late DateTime _lastStep;
+  late DateTime _lastMove;
+  int _fastFixes = 0;
+  bool _startedByItself = false;
+  List<StepEvent> _stepsInPause = [];
+
+  AutoStartDetector? _detector;
+  DateTime? _finishedByUserAt;
 
   GpsStatus gpsStatus = GpsStatus.off;
   bool stepsDenied = false;
 
+  /// Not null while the walk is paused automatically.
+  AutoPauseReason? autoPause;
+
   /// True until the user resumes or finishes a walk interrupted by a crash.
   bool restored = false;
+
+  /// True while the app is waiting for a walk to begin by itself.
+  bool get waiting => _detector != null;
 
   WalkStatus get status => _session.status;
 
@@ -72,50 +111,30 @@ class WalkRecorder extends ChangeNotifier {
     await _loadToday();
   }
 
-  Future<void> start(TrackingTexts texts) => _guard(() async {
-        if (status != WalkStatus.idle) return;
-        _texts = texts;
-        _tracker = DistanceTracker();
-        _steps = 0;
-        _newPoints = [];
-        _startedAt = _now();
-        _session.start();
-        notifyListeners();
-        _walkId = await repository.create(Walk(startedAt: _startedAt!));
-        await _startSensors();
-      });
+  // Commands of the user.
 
-  Future<void> resume(TrackingTexts texts) => _guard(() async {
+  Future<void> start() => _enqueue(() => _begin(byItself: false));
+
+  Future<void> resume() => _enqueue(() async {
         if (status != WalkStatus.paused) return;
-        _texts = texts;
         restored = false;
+        autoPause = null;
         _session.resume();
         notifyListeners();
-        await _startSensors();
+        await _startSensors(ask: true);
       });
 
-  Future<void> pause() => _guard(() async {
+  Future<void> pause() => _enqueue(() async {
         if (status != WalkStatus.recording) return;
         _session.pause();
         notifyListeners();
         await _stopSensors();
+        await sensors.hideBackgroundWork();
         await _save();
         notifyListeners();
       });
 
-  Future<void> finish() => _guard(() async {
-        if (status == WalkStatus.idle) return;
-        _session.pause();
-        await _stopSensors();
-        await _save(endedAt: _now());
-        _session.finish();
-        _tracker = DistanceTracker();
-        _steps = 0;
-        _walkId = null;
-        restored = false;
-        await _loadToday();
-        notifyListeners();
-      });
+  Future<void> finish() => _enqueue(() => _end(byItself: false));
 
   Future<void> delete(int walkId) async {
     await repository.delete(walkId);
@@ -125,7 +144,7 @@ class WalkRecorder extends ChangeNotifier {
 
   /// The user may have changed permissions or turned GPS on in the settings,
   /// or a new day may have begun.
-  Future<void> onAppResumed() => _guard(() async {
+  Future<void> onAppResumed() => _enqueue(() async {
         await _loadToday();
         if (status == WalkStatus.recording) {
           if (stepsDenied) await _startSteps(ask: false);
@@ -134,45 +153,95 @@ class WalkRecorder extends ChangeNotifier {
             await _startGps(ask: false);
           }
         }
+        await _updateWaiting();
         notifyListeners();
       });
 
-  /// Ignores a second tap while the previous command is still running.
-  Future<void> _guard(Future<void> Function() action) async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      await action();
-    } finally {
-      _busy = false;
-    }
+  Future<void> onOptionsChanged() => _enqueue(() async {
+        if (status == WalkStatus.recording &&
+            _gps != null &&
+            _gpsMode != _options().gpsMode) {
+          await _startGps(ask: false);
+        }
+        await _updateWaiting();
+        notifyListeners();
+      });
+
+  /// Commands run strictly one after another. Each checks the state itself, so
+  /// a double tap does no harm.
+  Future<void> _enqueue(Future<void> Function() action) {
+    final result = _queue.then((_) => action());
+    _queue = result.catchError((Object e) => debugPrint('Recorder: $e'));
+    return result;
   }
 
-  Future<void> _startSensors() async {
-    _saveTimer = Timer.periodic(_saveInterval, (_) => _save());
+  Future<void> _begin({required bool byItself, int steps = 0}) async {
+    if (status != WalkStatus.idle) return;
+    await _stopWaiting();
+    _tracker = DistanceTracker();
+    _steps = steps;
+    _newPoints = [];
+    _startedByItself = byItself;
+    _startedAt = _now();
+    _session.start();
+    notifyListeners();
+    _walkId = await repository.create(Walk(startedAt: _startedAt!));
+    await _startSensors(ask: !byItself);
+  }
+
+  Future<void> _end({required bool byItself}) async {
+    if (status == WalkStatus.idle) return;
+    final endedAt = byItself ? _lastMove : _now();
+    _session.pause();
+    autoPause = null;
+    await _stopSensors();
+    await _save(endedAt: endedAt);
+    _session.finish();
+    _tracker = DistanceTracker();
+    _steps = 0;
+    _walkId = null;
+    restored = false;
+    _finishedByUserAt = byItself ? null : _now();
+    await _loadToday();
+    await _updateWaiting();
+    if (!waiting) await sensors.hideBackgroundWork();
+    notifyListeners();
+  }
+
+  // Sensors of the current walk.
+
+  Future<void> _startSensors({required bool ask}) async {
+    _stepSensor = await sensors.stepSensor();
     // Android shows one permission request at a time.
-    await _startSteps(ask: true);
-    await sensors.requestNotifications();
-    await _startGps(ask: true);
+    await _startSteps(ask: ask);
+    if (ask) await sensors.requestNotifications();
+    await _startGps(ask: ask);
+    // The user may have been reading the requests for a while.
+    _lastStep = _lastMove = _now();
+    _timer?.cancel();
+    _timer = Timer.periodic(_tickInterval, (_) => tick());
     notifyListeners();
   }
 
   Future<void> _startSteps({required bool ask}) async {
+    await _stepEvents?.cancel();
+    _stepEvents = null;
+    _lastStep = _lastMove = _now();
     stepsDenied = !await sensors.stepsAllowed(ask: ask);
     if (stepsDenied) return;
     _stepEvents = sensors.steps().listen(
-      (count) {
-        _steps += count;
-        notifyListeners();
-      },
-      onError: (Object e) => debugPrint('Steps: $e'),
-    );
+          _onSteps,
+          onError: (Object e) => debugPrint('Steps: $e'),
+        );
   }
 
   Future<void> _startGps({required bool ask}) async {
     await _gps?.cancel();
     _gps = null;
+    _fastFixes = 0;
     final access = await sensors.location(ask: ask);
+    // Only now it is known which permissions the notification may rely on.
+    await sensors.showBackgroundWork(BackgroundWork.recording, keepAwake: true);
     if (access != LocationAccess.granted) {
       gpsStatus = access == LocationAccess.denied
           ? GpsStatus.denied
@@ -184,14 +253,9 @@ class WalkRecorder extends ChangeNotifier {
       return;
     }
     gpsStatus = GpsStatus.searching;
-    _gps = sensors.positions(_texts!).listen(
-      (fix) {
-        if (_tracker.add(fix)) _newPoints.add(fix);
-        gpsStatus = fix.accuracy <= DistanceTracker.maxAccuracy
-            ? GpsStatus.active
-            : GpsStatus.searching;
-        notifyListeners();
-      },
+    _gpsMode = _options().gpsMode;
+    _gps = sensors.positions(_gpsMode!).listen(
+      _onFix,
       onError: (Object e) {
         debugPrint('GPS: $e');
         gpsStatus = GpsStatus.disabled;
@@ -200,15 +264,180 @@ class WalkRecorder extends ChangeNotifier {
     );
   }
 
-  Future<void> _stopSensors() async {
-    _saveTimer?.cancel();
+  Future<void> _stopGps() async {
     await _gps?.cancel();
-    await _stepEvents?.cancel();
     _gps = null;
-    _stepEvents = null;
     _tracker.breakTrack();
     gpsStatus = GpsStatus.off;
   }
+
+  Future<void> _stopSensors() async {
+    _timer?.cancel();
+    _timer = null;
+    await _stopGps();
+    await _stepEvents?.cancel();
+    _stepEvents = null;
+    _stepsInPause = [];
+  }
+
+  void _onSteps(StepEvent event) {
+    if (autoPause != null) {
+      final now = _now();
+      _stepsInPause = [
+        for (final e in _stepsInPause)
+          if (now.difference(e.time) <= _resumeWindow) e,
+        (count: event.count, time: now),
+      ];
+      final steps = _stepsInPause.fold(0, (sum, e) => sum + e.count);
+      if (steps >= _stepsToResume) {
+        _stepsInPause = [];
+        _enqueue(() => _resumeByItself(steps));
+      }
+      return;
+    }
+    if (status != WalkStatus.recording) return;
+    _steps += event.count;
+    _lastStep = _lastMove = _now();
+    _tracker.confirm();
+    notifyListeners();
+  }
+
+  void _onFix(GeoFix fix) {
+    if (status != WalkStatus.recording) return;
+    final accurate = fix.accuracy <= DistanceTracker.maxAccuracy;
+    gpsStatus = accurate ? GpsStatus.active : GpsStatus.searching;
+    final now = _now();
+    final looksLikeVehicle = accurate &&
+        !stepsDenied &&
+        fix.speed > _vehicleSpeed &&
+        now.difference(_lastStep) >= _vehicleWithoutSteps;
+    if (looksLikeVehicle) {
+      if (++_fastFixes == _vehicleFixes) {
+        // Take back the distance made since the last sign of walking.
+        _tracker.rollBack();
+        _newPoints.removeWhere((p) => p.time.isAfter(_lastMove));
+        if (_autoPauseEnabled) {
+          _enqueue(() => _pauseByItself(AutoPauseReason.vehicle));
+        }
+      }
+      if (_fastFixes >= _vehicleFixes) _tracker.breakTrack();
+    } else {
+      _fastFixes = 0;
+      final before = _tracker.meters;
+      if (_tracker.add(fix)) _newPoints.add(fix);
+      // Steps are not felt, for example, when the phone is in a pram.
+      if (_tracker.meters > before && fix.speed <= _vehicleSpeed) {
+        _lastMove = now;
+        _tracker.confirm();
+      }
+    }
+    notifyListeners();
+  }
+
+  // Automatic pause.
+
+  /// Without steps the app would not notice the end of the pause.
+  bool get _autoPauseEnabled =>
+      !stepsDenied && (_options().autoPause || _startedByItself);
+
+  bool get _standsStill =>
+      _autoPauseEnabled &&
+      _now().difference(_lastMove) >= _options().pauseAfter;
+
+  @visibleForTesting
+  Future<void> tick() async {
+    if (status == WalkStatus.recording) {
+      if (_standsStill) {
+        return _enqueue(() async {
+          if (_standsStill) await _pauseByItself(AutoPauseReason.still);
+        });
+      }
+      if (++_ticks.isEven) return _save();
+      return;
+    }
+    if (autoPause == null) return;
+    final still = _now().difference(_lastMove);
+    if (_startedByItself && still >= _autoFinishAfter) {
+      return _enqueue(() async {
+        if (autoPause != null) await _end(byItself: true);
+      });
+    }
+    if (_stepSensor != StepSensor.wakeUp && still >= _maxAwakePause) {
+      return _enqueue(() async {
+        if (autoPause == null) return;
+        autoPause = null;
+        await _stopSensors();
+        await sensors.hideBackgroundWork();
+        notifyListeners();
+      });
+    }
+  }
+
+  Future<void> _pauseByItself(AutoPauseReason reason) async {
+    if (status != WalkStatus.recording) return;
+    // The time spent standing before the pause is not walking time either.
+    _session.pause(at: _lastMove);
+    autoPause = reason;
+    _stepsInPause = [];
+    notifyListeners();
+    await _stopGps();
+    await sensors.showBackgroundWork(BackgroundWork.autoPaused,
+        keepAwake: _stepSensor != StepSensor.wakeUp);
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> _resumeByItself(int steps) async {
+    if (autoPause == null) return;
+    autoPause = null;
+    _steps += steps;
+    _session.resume();
+    _lastStep = _lastMove = _now();
+    notifyListeners();
+    await _startGps(ask: false);
+    notifyListeners();
+  }
+
+  // Automatic start.
+
+  Future<void> _updateWaiting() async {
+    final wanted = _options().autoStart &&
+        status == WalkStatus.idle &&
+        await sensors.stepSensor() != StepSensor.none &&
+        await sensors.stepsAllowed(ask: false);
+    if (!wanted) {
+      if (waiting) {
+        await _stopWaiting();
+        await sensors.hideBackgroundWork();
+      }
+      return;
+    }
+    // Repeated on every opening of the app: Android could have removed it.
+    final shown = await sensors.showBackgroundWork(BackgroundWork.waiting,
+        keepAwake: false);
+    if (!shown) return _stopWaiting();
+    if (waiting) return;
+    _detector = AutoStartDetector(restAfter: _finishedByUserAt);
+    _stepEvents = sensors.steps(latency: const Duration(seconds: 30)).listen(
+      (event) {
+        final detector = _detector;
+        if (detector == null || !detector.add(event, _options().startAfter)) {
+          return;
+        }
+        _detector = null;
+        _enqueue(() => _begin(byItself: true, steps: detector.steps));
+      },
+      onError: (Object e) => debugPrint('Waiting: $e'),
+    );
+  }
+
+  Future<void> _stopWaiting() async {
+    _detector = null;
+    await _stepEvents?.cancel();
+    _stepEvents = null;
+  }
+
+  // Storage.
 
   /// Saves run strictly one after another.
   Future<void> _save({DateTime? endedAt}) {
@@ -238,7 +467,7 @@ class WalkRecorder extends ChangeNotifier {
 
   @override
   void dispose() {
-    _saveTimer?.cancel();
+    _timer?.cancel();
     _gps?.cancel();
     _stepEvents?.cancel();
     super.dispose();

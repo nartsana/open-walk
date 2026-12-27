@@ -1,7 +1,7 @@
 name: open_walk
 description: Free offline walking tracker without ads, accounts or tracking.
 publish_to: none
-version: 0.2.1+3
+version: 0.3.0+4
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

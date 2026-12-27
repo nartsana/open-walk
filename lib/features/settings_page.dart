@@ -3,12 +3,40 @@ import 'package:flutter/material.dart';
 import '../core/daily_goal.dart';
 import '../core/formatters.dart';
 import '../core/settings_controller.dart';
+import '../core/walk_options.dart';
+import '../core/walk_sensors.dart';
 import '../l10n/app_localizations.dart';
+import 'confirm_dialog.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.settings});
+  const SettingsPage(
+      {super.key, required this.settings, required this.sensors});
 
   final SettingsController settings;
+  final WalkSensors sensors;
+
+  Future<void> _setAutoStart(BuildContext context, bool value) async {
+    if (!value) return settings.setAutoStart(false);
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) =>
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+
+    if (await sensors.stepSensor() == StepSensor.none) {
+      return say(l.autoStartUnsupported);
+    }
+    if (!context.mounted ||
+        !await confirm(context,
+            title: l.autoStart,
+            text: l.autoStartExplanation,
+            action: l.turnOn)) {
+      return;
+    }
+    if (!await sensors.stepsAllowed(ask: true)) return say(l.stepsDenied);
+    await sensors.requestNotifications();
+    await sensors.location(ask: true);
+    await settings.setAutoStart(true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,6 +45,10 @@ class SettingsPage extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         final goal = settings.goal;
+        final options = settings.walkOptions;
+        String minutes(Duration d) => d.inSeconds < 60
+            ? '${d.inSeconds} ${l.unitSec}'
+            : '${d.inMinutes} ${l.unitMin}';
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -55,6 +87,59 @@ class SettingsPage extends StatelessWidget {
                   icon: const Icon(Icons.add),
                 ),
               ],
+            ),
+            const Divider(height: 32),
+            _Header(l.recording),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.autoPause),
+              subtitle: Text(l.autoPauseText),
+              value: options.autoPause,
+              onChanged: settings.setAutoPause,
+            ),
+            if (options.autoPause)
+              _Choice<Duration>(
+                label: l.pauseAfter,
+                value: options.pauseAfter,
+                options: {
+                  for (final s in const [30, 60, 120, 300])
+                    Duration(seconds: s): minutes(Duration(seconds: s)),
+                },
+                onChanged: settings.setPauseAfter,
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.autoStart),
+              subtitle: Text(l.autoStartText),
+              value: options.autoStart,
+              onChanged: (value) => _setAutoStart(context, value),
+            ),
+            if (options.autoStart)
+              _Choice<Duration>(
+                label: l.startAfter,
+                value: options.startAfter,
+                options: {
+                  for (final m in const [1, 2, 3, 5])
+                    Duration(minutes: m): minutes(Duration(minutes: m)),
+                },
+                onChanged: settings.setStartAfter,
+              ),
+            _Choice<GpsMode>(
+              label: l.gpsMode,
+              value: options.gpsMode,
+              options: {
+                GpsMode.precise: l.gpsPrecise,
+                GpsMode.balanced: l.gpsBalanced,
+                GpsMode.economy: l.gpsEconomy,
+              },
+              onChanged: settings.setGpsMode,
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.backgroundWork),
+              subtitle: Text(l.backgroundWorkText),
+              trailing: const Icon(Icons.open_in_new),
+              onTap: sensors.openBatterySettings,
             ),
             const Divider(height: 32),
             _Choice<String>(

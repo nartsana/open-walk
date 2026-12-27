@@ -62,7 +62,7 @@ void main() {
     await tester.tap(find.text('Продолжить'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Нет доступа к местоположению'), findsOneWidget);
-    sensors.stepEvents.add(77);
+    sensors.step(77);
     await tester.pump();
     await tester.pump();
     expect(find.text('77'), findsOneWidget);
@@ -92,5 +92,28 @@ void main() {
     expect(find.text('6,5 км'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getDouble('goal.distance'), 6.5);
+  });
+
+  testWidgets('automatic start is off and is explained before turning on',
+      (tester) async {
+    final settings = await pumpApp(tester, {'language': 'ru'});
+    expect(settings.walkOptions.autoStart, isFalse);
+    expect(settings.walkOptions.autoPause, isTrue);
+    await tester.tap(find.byType(NavigationDestination).last);
+    await tester.pumpAndSettle();
+    final toggle = find.text('Начинать автоматически');
+    await tester.scrollUntilVisible(toggle, 100,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('постоянное уведомление'), findsOneWidget);
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(settings.walkOptions.autoStart, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Включить'));
+    await tester.pumpAndSettle();
+    expect(settings.walkOptions.autoStart, isTrue);
   });
 }

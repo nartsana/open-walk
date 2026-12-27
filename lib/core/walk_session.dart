@@ -28,9 +28,16 @@ class WalkSession {
     _status = WalkStatus.recording;
   }
 
-  void pause() {
+  /// [at] is a moment in the past if the pause was noticed later.
+  void pause({DateTime? at}) {
     if (_status != WalkStatus.recording) return;
+    final late = at == null ? Duration.zero : _now().difference(at);
+    final before = _accumulated;
     _accumulated = walkingTime;
+    if (late > Duration.zero) {
+      _accumulated -= late;
+      if (_accumulated < before) _accumulated = before;
+    }
     _resumedAt = null;
     _status = WalkStatus.paused;
   }

@@ -10,13 +10,16 @@ import 'platform/walk_database.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  final settings = SettingsController(prefs);
   final recorder = WalkRecorder(
-    sensors: DeviceSensors(),
+    sensors: DeviceSensors(locale: () => settings.locale),
     repository: await WalkDatabase.open(),
+    options: () => settings.walkOptions,
   );
   await recorder.init();
+  settings.addListener(recorder.onOptionsChanged);
   runApp(OpenWalkApp(
-    settings: SettingsController(prefs),
+    settings: settings,
     recorder: recorder,
   ));
 }

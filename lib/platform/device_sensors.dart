@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -7,9 +8,17 @@ import 'package:sensors_plus/sensors_plus.dart';
 
 import '../core/distance_tracker.dart';
 import '../core/step_detector.dart';
+import '../core/walk_options.dart';
 import '../core/walk_sensors.dart';
+import 'notification_texts.dart';
 
 class DeviceSensors implements WalkSensors {
+  DeviceSensors({this.locale});
+
+  /// The language chosen in the settings.
+  final Locale? Function()? locale;
+
+  static const _service = MethodChannel('open_walk/service');
   static const _stepChannel = EventChannel('open_walk/steps');
 
   @override
@@ -43,22 +52,12 @@ class DeviceSensors implements WalkSensors {
   Future<bool> isGpsOn() => Geolocator.isLocationServiceEnabled();
 
   @override
-  Stream<GeoFix> positions(TrackingTexts texts) => Geolocator.getPositionStream(
+  Stream<GeoFix> positions(GpsMode mode) => Geolocator.getPositionStream(
         locationSettings: AndroidSettings(
           accuracy: LocationAccuracy.best,
-          intervalDuration: const Duration(seconds: 2),
+          intervalDuration: mode.interval,
           // Works without Google services and without the internet.
           forceLocationManager: true,
-          // Keeps the recording going while the screen is off.
-          foregroundNotificationConfig: ForegroundNotificationConfig(
-            notificationTitle: texts.title,
-            notificationText: texts.text,
-            notificationChannelName: 'Open Walk',
-            notificationIcon:
-                const AndroidResource(name: 'ic_notification'),
-            enableWakeLock: true,
-            setOngoing: true,
-          ),
         ),
       ).map((p) => GeoFix(
             latitude: p.latitude,
@@ -72,8 +71,8 @@ class DeviceSensors implements WalkSensors {
   // Not an async* function: cancelling one waits for its next event, so the
   // Pause button would hang while the user stands still.
   @override
-  Stream<int> steps() {
-    late final StreamController<int> controller;
+  Stream<StepEvent> steps({Duration latency = Duration.zero}) {
+    late final StreamController<StepEvent> controller;
     StreamSubscription<Object?>? source;
 
     void useAccelerometer() {
@@ -83,15 +82,20 @@ class DeviceSensors implements WalkSensors {
 
     void useStepSensor() {
       int? last;
-      source = _stepChannel.receiveBroadcastStream().listen(
+      source = _stepChannel
+          .receiveBroadcastStream(latency.inMilliseconds)
+          .listen(
         (event) {
-          final total = event as int;
+          final [total as int, time as int] = event as List;
           // The first value is the number of steps since the phone was
           // turned on.
           final previous = last;
           last = total;
           if (previous != null && total > previous) {
-            controller.add(total - previous);
+            controller.add((
+              count: total - previous,
+              time: DateTime.fromMillisecondsSinceEpoch(time),
+            ));
           }
         },
         // This phone has no step sensor.
@@ -102,7 +106,7 @@ class DeviceSensors implements WalkSensors {
       );
     }
 
-    controller = StreamController<int>(
+    controller = StreamController<StepEvent>(
       onListen: useStepSensor,
       onCancel: () {
         source?.cancel();
@@ -112,13 +116,16 @@ class DeviceSensors implements WalkSensors {
     return controller.stream;
   }
 
-  Stream<int> _stepsByAccelerometer() {
+  Stream<StepEvent> _stepsByAccelerometer() {
     final detector = StepDetector();
     return accelerometerEventStream(
             samplingPeriod: const Duration(milliseconds: 20))
-        .map((e) => detector.add(
-            e.x, e.y, e.z, e.timestamp.microsecondsSinceEpoch / 1e6))
-        .where((count) => count > 0);
+        .map((e) => (
+              count: detector.add(
+                  e.x, e.y, e.z, e.timestamp.microsecondsSinceEpoch / 1e6),
+              time: e.timestamp,
+            ))
+        .where((event) => event.count > 0);
   }
 
   @override
@@ -130,4 +137,29 @@ class DeviceSensors implements WalkSensors {
   Future<void> openGpsSettings() async {
     await Geolocator.openLocationSettings();
   }
+
+  @override
+  Future<void> openBatterySettings() =>
+      _service.invokeMethod<void>('batterySettings');
+
+  @override
+  Future<StepSensor> stepSensor() async {
+    final name = await _service.invokeMethod<String>('stepSensor');
+    return StepSensor.values.asNameMap()[name] ?? StepSensor.none;
+  }
+
+  @override
+  Future<bool> showBackgroundWork(BackgroundWork work,
+      {required bool keepAwake}) async {
+    final texts = notificationTexts(work, locale?.call());
+    final shown = await _service.invokeMethod<bool>('show', {
+      'title': texts.title,
+      'text': texts.text,
+      'wakeLock': keepAwake,
+    });
+    return shown ?? false;
+  }
+
+  @override
+  Future<void> hideBackgroundWork() => _service.invokeMethod<void>('hide');
 }
