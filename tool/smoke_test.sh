@@ -13,6 +13,10 @@ tap()  { # by the beginning of a label
   local b; b=$(ui | tr '>' '\n' | grep -E "(text|content-desc)=\"$1" | tail -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
   [ -z "$b" ] && { bad "no button $1"; echo "SMOKE screen: $(texts)"; return; }
   set -- $b; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 2; }
+tap_end() { # the end of a row, where its list of choices opens
+  local b; b=$(ui | tr '>' '\n' | grep -E "content-desc=\"$1" | tail -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  [ -z "$b" ] && { bad "no row $1"; return; }
+  set -- $b; adb shell input tap $(($3-60)) $((($2+$4)/2)); sleep 2; }
 see()  { local t; t=$(texts); if echo "$t" | grep -qE "$1"; then ok "$2"; else bad "$2"; fi; echo "SMOKE screen: $t"; }
 service() { adb shell dumpsys activity services $P | grep -E 'ServiceRecord|isForeground|foregroundServiceType|types='; }
 running() { service | grep -q 'WalkService' && ok "$1" || bad "$1"; }
@@ -63,7 +67,7 @@ find_down '(The phone has a voice|The phone knows|The phone has no voice)'
 see 'The phone has a voice' "English voice is found"
 tap 'What is this. Voice language'; see 'another language than the app' "help opens"; tap 'Got it'
 adb exec-out screencap -p > screen.png
-tap 'As in the app'; tap 'العربية'; sleep 6
+tap_end 'Voice language'; tap 'العربية'; sleep 6
 echo "SMOKE arabic: $(texts | grep -oE 'The phone (has|knows)[^|]*')"
 if texts | grep -q 'Download the voice'; then
   tap 'Download the voice'; sleep 5; echo "SMOKE voice page: $(texts | cut -c1-600)"
