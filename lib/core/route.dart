@@ -16,18 +16,21 @@ class RoutePoint {
 double? distanceAlong(List<RoutePoint> route, GeoFix from, GeoFix to) {
   const nearby = 40.0;
   var length = 0.0;
-  final fromAt = <double>[];
-  final toAt = <double>[];
+  // Places on the route near both ends, and how far they are from the ends.
+  final fromAt = <(double, double)>[];
+  final toAt = <(double, double)>[];
   for (var i = 0; i < route.length; i++) {
     final fix = route[i].fix;
     if (i > 0) length += distanceBetween(route[i - 1].fix, fix);
-    if (distanceBetween(fix, from) <= nearby) fromAt.add(length);
-    if (distanceBetween(fix, to) <= nearby) toAt.add(length);
+    final toFrom = distanceBetween(fix, from);
+    final toTo = distanceBetween(fix, to);
+    if (toFrom <= nearby) fromAt.add((length, toFrom));
+    if (toTo <= nearby) toAt.add((length, toTo));
   }
   double? best;
-  for (final a in fromAt) {
-    for (final b in toAt) {
-      final distance = (a - b).abs();
+  for (final (a, gapA) in fromAt) {
+    for (final (b, gapB) in toAt) {
+      final distance = (a - b).abs() + gapA + gapB;
       if (best == null || distance < best) best = distance;
     }
   }

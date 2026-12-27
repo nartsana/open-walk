@@ -21,14 +21,14 @@ void main() {
     test('follows the walked route', () {
       final route = line([for (var i = 0; i <= 100; i++) i * 10]);
       expect(distanceAlong(route, fixAt(1000, t0), fixAt(0, t0)),
-          closeTo(1000, 80));
+          closeTo(1000, 20));
       // Halfway back over the same street only the rest is left.
       final back = line([
         for (var i = 0; i <= 100; i++) i * 10,
         for (var i = 99; i >= 50; i--) i * 10,
       ]);
       expect(
-          distanceAlong(back, fixAt(500, t0), fixAt(0, t0)), closeTo(500, 80));
+          distanceAlong(back, fixAt(500, t0), fixAt(0, t0)), closeTo(500, 20));
     });
 
     test('is unknown away from the route', () {
@@ -163,17 +163,17 @@ void main() {
       sensors.gps.add(fixAt(north, now));
       north = 0;
       await walk(500);
-      expect(recorder.metersBack, closeTo(500, 90));
+      expect(recorder.metersBack, closeTo(500, 50));
     });
 
     test('own return point changes the way back', () async {
       await walk(1000);
-      expect(recorder.metersBack, closeTo(1000, 80));
+      expect(recorder.metersBack, closeTo(1000, 20));
       recorder.setReturnPoint(55 + 800 / 111195.08, 37);
-      expect(recorder.metersBack, closeTo(200, 80));
+      expect(recorder.metersBack, closeTo(200, 20));
       expect(recorder.metersBackStraight, closeTo(200, 20));
       recorder.clearReturnPoint();
-      expect(recorder.metersBack, closeTo(1000, 80));
+      expect(recorder.metersBack, closeTo(1000, 20));
     });
   });
 }
