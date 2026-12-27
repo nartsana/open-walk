@@ -12,8 +12,10 @@ import '../platform/phone.dart';
 import '../platform/updater.dart';
 import 'confirm_dialog.dart';
 import 'data_section.dart';
+import 'help.dart';
 import 'map_page.dart';
 import 'update_panel.dart';
+import 'voice_status.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage(
@@ -30,17 +32,11 @@ class SettingsPage extends StatelessWidget {
   WalkSensors get sensors => recorder.sensors;
   final WalkAlerts alerts;
 
-  Future<void> _testVoice(BuildContext context) async {
-    final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    if (await alerts.speak(l.voiceSample)) return;
-    messenger.showSnackBar(SnackBar(
-      content: Text(l.voiceMissing),
-      duration: const Duration(seconds: 10),
-      action: SnackBarAction(
-          label: l.openSettings, onPressed: Phone.openVoiceSettings),
-    ));
-  }
+  static const _languages = {
+    'ru': 'Русский',
+    'en': 'English',
+    'ar': 'العربية',
+  };
 
   Future<void> _setAutoStart(BuildContext context, bool value) async {
     if (!value) return settings.setAutoStart(false);
@@ -86,7 +82,7 @@ class SettingsPage extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _Header(l.dailyGoal),
+            WithHelp(Help.goal, child: _Header(l.dailyGoal)),
             _Choice<GoalType>(
               label: l.goalType,
               value: goal.type,
@@ -124,15 +120,15 @@ class SettingsPage extends StatelessWidget {
             ),
             const Divider(height: 32),
             _Header(l.recording),
-            SwitchListTile(
+            WithHelp(Help.autoPause, child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.autoPause),
               subtitle: Text(l.autoPauseText),
               value: options.autoPause,
               onChanged: settings.setAutoPause,
-            ),
+            )),
             if (options.autoPause)
-              _Choice<Duration>(
+              WithHelp(Help.pauseAfter, child: _Choice<Duration>(
                 label: l.pauseAfter,
                 value: options.pauseAfter,
                 options: {
@@ -140,16 +136,16 @@ class SettingsPage extends StatelessWidget {
                     Duration(seconds: s): minutes(Duration(seconds: s)),
                 },
                 onChanged: settings.setPauseAfter,
-              ),
-            SwitchListTile(
+              )),
+            WithHelp(Help.autoStart, child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.autoStart),
               subtitle: Text(l.autoStartText),
               value: options.autoStart,
               onChanged: (value) => _setAutoStart(context, value),
-            ),
+            )),
             if (options.autoStart)
-              _Choice<Duration>(
+              WithHelp(Help.startAfter, child: _Choice<Duration>(
                 label: l.startAfter,
                 value: options.startAfter,
                 options: {
@@ -157,8 +153,8 @@ class SettingsPage extends StatelessWidget {
                     Duration(minutes: m): minutes(Duration(minutes: m)),
                 },
                 onChanged: settings.setStartAfter,
-              ),
-            _Choice<GpsMode>(
+              )),
+            WithHelp(Help.gpsMode, child: _Choice<GpsMode>(
               label: l.gpsMode,
               value: options.gpsMode,
               options: {
@@ -167,24 +163,24 @@ class SettingsPage extends StatelessWidget {
                 GpsMode.economy: l.gpsEconomy,
               },
               onChanged: settings.setGpsMode,
-            ),
-            ListTile(
+            )),
+            WithHelp(Help.background, child: ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.backgroundWork),
               subtitle: Text(l.backgroundWorkText),
               trailing: const Icon(Icons.open_in_new),
               onTap: sensors.openBatterySettings,
-            ),
+            )),
             const Divider(height: 32),
             _Header(l.voice),
-            SwitchListTile(
+            WithHelp(Help.voice, child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.voicePrompts),
               value: voice.enabled,
               onChanged: (v) => settings.setVoiceFlag('voice', v),
-            ),
+            )),
             if (voice.enabled) ...[
-              _Choice<double>(
+              WithHelp(Help.voiceEvery, child: _Choice<double>(
                 label: l.voiceEvery,
                 value: voice.everyKm,
                 options: {
@@ -192,7 +188,8 @@ class SettingsPage extends StatelessWidget {
                     km: formatGoalAmount(GoalType.distance, km, l),
                 },
                 onChanged: settings.setVoiceEveryKm,
-              ),
+              )),
+              WithHelp(Help.voiceParts, child: Text('${l.voiceParts}:')),
               Wrap(
                 spacing: 8,
                 children: [
@@ -201,21 +198,33 @@ class SettingsPage extends StatelessWidget {
                   voicePart(l.remaining, 'voice.remaining', voice.remaining),
                 ],
               ),
-              TextButton.icon(
-                onPressed: () => _testVoice(context),
-                icon: const Icon(Icons.volume_up),
-                label: Text(l.voiceTest),
+              const SizedBox(height: 8),
+              WithHelp(
+                Help.voiceLanguage,
+                child: _Choice<String>(
+                  label: l.voiceLanguage,
+                  value: settings.voiceLocale?.languageCode ?? '',
+                  options: {'': l.asApp, ..._languages},
+                  onChanged: (code) => settings
+                      .setVoiceLocale(code.isEmpty ? null : Locale(code)),
+                ),
+              ),
+              VoiceStatusView(
+                language: (settings.voiceLocale ??
+                        Localizations.localeOf(context))
+                    .languageCode,
+                alerts: alerts,
               ),
             ],
-            SwitchListTile(
+            WithHelp(Help.returnReminder, child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.returnReminder),
               subtitle: Text(l.returnReminderText),
               value: voice.returnReminder,
               onChanged: (v) => settings.setVoiceFlag('returnReminder', v),
-            ),
+            )),
             const Divider(height: 32),
-            SwitchListTile(
+            WithHelp(Help.onlineMap, child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.onlineMap),
               subtitle: Text(l.onlineMapText),
@@ -223,21 +232,19 @@ class SettingsPage extends StatelessWidget {
               onChanged: (v) => v
                   ? enableOnlineMap(context, settings)
                   : settings.setOnlineMap(false),
-            ),
+            )),
             const Divider(height: 32),
-            _Choice<String>(
+            WithHelp(Help.language, child: _Choice<String>(
               label: l.language,
               value: settings.locale?.languageCode ?? '',
               options: {
                 '': l.asSystem,
-                'ru': 'Русский',
-                'en': 'English',
-                'ar': 'العربية',
+                ..._languages,
               },
               onChanged: (code) =>
                   settings.setLocale(code.isEmpty ? null : Locale(code)),
-            ),
-            _Choice<ThemeMode>(
+            )),
+            WithHelp(Help.theme, child: _Choice<ThemeMode>(
               label: l.theme,
               value: settings.themeMode,
               options: {
@@ -246,7 +253,7 @@ class SettingsPage extends StatelessWidget {
                 ThemeMode.dark: l.themeDark,
               },
               onChanged: settings.setThemeMode,
-            ),
+            )),
             const Divider(height: 32),
             _Header(l.data),
             DataSection(recorder: recorder, settings: settings),
@@ -264,14 +271,14 @@ class SettingsPage extends StatelessWidget {
                 onTap: () => Phone.openUrl(Phone.downloadPage),
               ),
             ),
-            UpdatePanel(updater: updater, recorder: recorder),
-            SwitchListTile(
+            WithHelp(Help.update, child: UpdatePanel(updater: updater, recorder: recorder)),
+            WithHelp(Help.autoUpdate, child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.autoUpdate),
               subtitle: Text(l.autoUpdateText),
               value: settings.autoUpdate,
               onChanged: settings.setAutoUpdate,
-            ),
+            )),
           ],
         );
       },

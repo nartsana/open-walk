@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/diary.dart';
 import '../l10n/app_localizations.dart';
+import 'help.dart';
 
 /// Optional marks and a note. Every change is saved at once.
 class DiaryEditor extends StatefulWidget {
@@ -86,7 +87,9 @@ class _DiaryEditorState extends State<DiaryEditor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.diary, style: Theme.of(context).textTheme.titleMedium),
+          WithHelp(Help.diary,
+              child: Text(l.diary,
+                  style: Theme.of(context).textTheme.titleMedium)),
           Text(l.diaryHint, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
           _marks(l.feelingBefore, 'feeling_before', faces: true),

@@ -6,6 +6,7 @@ import '../core/walk_recorder.dart';
 import '../l10n/app_localizations.dart';
 import 'confirm_dialog.dart';
 import 'empty_section.dart';
+import 'help.dart';
 import 'route_map.dart';
 
 /// Asks before the first download of a map. Returns true if it is allowed.
@@ -92,7 +93,16 @@ class _WayBack extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Column(
         children: [
-          Text(own ? l.toReturnPoint : l.toStart, style: theme.titleMedium),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(own ? l.toReturnPoint : l.toStart,
+                    style: theme.titleMedium),
+              ),
+              const HelpButton(Help.wayBack),
+            ],
+          ),
           if (along != null) Text('${l.sameWay}: ${km(along)}'),
           if (straight != null) Text('${l.straightLine}: ${km(straight)}'),
           if (own)

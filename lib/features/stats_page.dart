@@ -10,6 +10,7 @@ import '../core/walk_recorder.dart';
 import '../l10n/app_localizations.dart';
 import 'award_view.dart';
 import 'bar_chart.dart';
+import 'help.dart';
 
 class StatsPage extends StatefulWidget {
   const StatsPage({super.key, required this.recorder, required this.settings});
@@ -110,7 +111,9 @@ class _StatsPageState extends State<StatsPage> {
         ..._totals(l, stats, period),
         if (period.kind == PeriodKind.month) _calendar(l, stats, period),
         const Divider(height: 32),
-        Text(l.records, style: Theme.of(context).textTheme.titleMedium),
+        WithHelp(Help.records,
+            child: Text(l.records,
+                style: Theme.of(context).textTheme.titleMedium)),
         ..._records(l, stats),
         const Divider(height: 32),
         ..._awards(l, stats),
@@ -137,6 +140,7 @@ class _StatsPageState extends State<StatsPage> {
         subtitle: Text(streak == 0
             ? l.streakHint
             : '${l.streakBest}: ${formatInteger(stats.bestStreak, l.localeName)}'),
+        trailing: const HelpButton(Help.streak),
       ),
     );
   }
@@ -220,6 +224,9 @@ class _StatsPageState extends State<StatsPage> {
     ];
     return [
       const SizedBox(height: 8),
+      WithHelp(Help.chart,
+          child: Text(l.chart,
+              style: Theme.of(context).textTheme.titleMedium)),
       BarChart(bars: bars, hint: byDay ? l.chartHintDays : l.chartHint),
       const SizedBox(height: 8),
       Wrap(
@@ -377,9 +384,10 @@ class _StatsPageState extends State<StatsPage> {
       ...Award.all.where((a) => !earned.containsKey(a)),
     ];
     return [
-      Text(
-          '${l.awards}: ${formatInteger(earned.length, l.localeName)}/${formatInteger(all.length, l.localeName)}',
-          style: Theme.of(context).textTheme.titleMedium),
+      WithHelp(Help.awards,
+          child: Text(
+              '${l.awards}: ${formatInteger(earned.length, l.localeName)}/${formatInteger(all.length, l.localeName)}',
+              style: Theme.of(context).textTheme.titleMedium)),
       const SizedBox(height: 12),
       Wrap(
         spacing: 8,

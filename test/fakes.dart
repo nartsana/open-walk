@@ -130,12 +130,13 @@ class FakeInstaller implements UpdateInstaller {
 
 class FakeAlerts implements WalkAlerts {
   final spoken = <String>[];
+  bool hasVoice = true;
   final notified = <String>[];
 
   @override
   Future<bool> speak(String text) async {
-    spoken.add(text);
-    return true;
+    if (hasVoice) spoken.add(text);
+    return hasVoice;
   }
 
   @override

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.speech.tts.TextToSpeech
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -20,8 +21,24 @@ class AppCalls(private val context: Context) : MethodChannel.MethodCallHandler {
             "speak" -> voice.speak(call.argument("text")!!, call.argument("language")!!) {
                 result.success(it)
             }
+            "voiceStatus" -> voice.status(call.arguments as String) {
+                result.success(mapOf("state" to it.state, "engine" to it.engine))
+            }
+            // The page of the speech program where voices are downloaded.
+            "downloadVoice" -> {
+                open(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+                    .setPackage(call.arguments as String?)) || openVoiceSettings()
+                result.success(null)
+            }
+            "installSpeech" -> {
+                val id = "com.google.android.tts"
+                open(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id"))) ||
+                    open(Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=$id")))
+                result.success(null)
+            }
             "voiceSettings" -> {
-                open(Intent("com.android.settings.TTS_SETTINGS"))
+                openVoiceSettings()
                 result.success(null)
             }
             "notify" -> {
@@ -49,11 +66,14 @@ class AppCalls(private val context: Context) : MethodChannel.MethodCallHandler {
         }
     }
 
-    private fun open(intent: Intent) {
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) { // nothing on this phone can open it
-        }
+    private fun openVoiceSettings() = open(Intent("com.android.settings.TTS_SETTINGS"))
+
+    /** Returns false if nothing on this phone can open it. */
+    private fun open(intent: Intent): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: Exception) {
+        false
     }
 
     @Suppress("DEPRECATION")

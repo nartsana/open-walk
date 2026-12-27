@@ -86,12 +86,14 @@ void main() {
     var options = const VoiceOptions();
     var goal = DailyGoal(GoalType.distance, 6);
     var language = 'ru';
+    String? voiceLanguage;
     var north = 0.0;
 
     setUp(() async {
       now = t0;
       north = 0;
       language = 'ru';
+      voiceLanguage = null;
       options = const VoiceOptions();
       goal = DailyGoal(GoalType.distance, 6);
       sensors = FakeSensors();
@@ -105,6 +107,8 @@ void main() {
           options: () => options,
           goal: () => goal,
           texts: () => lookupAppLocalizations(Locale(language)),
+          speechTexts: () =>
+              lookupAppLocalizations(Locale(voiceLanguage ?? language)),
           awardName: awardName,
           now: () => now);
       await recorder.start();
@@ -164,6 +168,22 @@ void main() {
       await recorder.finish();
       await pumpEventQueue();
       expect(alerts.notified, hasLength(count));
+    });
+
+    test('shows a notification when the phone has no voice', () async {
+      alerts.hasVoice = false;
+      language = 'ar';
+      await walk(1050);
+      expect(alerts.spoken, isEmpty);
+      expect(alerts.notified, ['Open Walk']);
+    });
+
+    test('the voice may speak another language', () async {
+      voiceLanguage = 'en';
+      goal = DailyGoal(GoalType.distance, 0.5);
+      await walk(550);
+      expect(alerts.notified, contains('Цель выполнена'));
+      expect(alerts.spoken, contains(startsWith('Goal reached.')));
     });
 
     test('says only what is chosen', () async {

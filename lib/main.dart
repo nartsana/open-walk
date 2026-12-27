@@ -22,13 +22,14 @@ Future<void> main() async {
     goal: () => settings.goal,
   );
   await recorder.init();
-  final phone = Phone(() => settings.locale);
+  final phone = Phone(() => settings.locale, () => settings.voiceLocale);
   final announcer = WalkAnnouncer(
     recorder: recorder,
     alerts: phone,
     options: () => settings.voice,
     goal: () => settings.goal,
     texts: () => currentTexts(settings.locale),
+    speechTexts: () => phone.speechTexts,
     awardName: awardName,
   );
   settings.addListener(recorder.onOptionsChanged);

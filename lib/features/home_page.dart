@@ -10,6 +10,7 @@ import '../core/walk_session.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/updater.dart';
 import 'confirm_dialog.dart';
+import 'help.dart';
 import 'update_panel.dart';
 
 class HomePage extends StatefulWidget {
@@ -105,7 +106,9 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.all(16),
             children: [
               Center(
-                child: SizedBox.square(
+                child: GestureDetector(
+                  onTap: () => showHelp(context, Help.distance),
+                  child: SizedBox.square(
                   dimension: 230,
                   child: Stack(
                     fit: StackFit.expand,
@@ -138,15 +141,17 @@ class _HomePageState extends State<HomePage> {
                     ],
                   ),
                 ),
+                ),
               ),
               const SizedBox(height: 20),
               _MetricRow(
-                _Metric(l.walkTime, formatDuration(shown.time)),
-                _Metric(l.steps, formatInteger(shown.steps, l.localeName)),
+                _Metric(Help.time, l.walkTime, formatDuration(shown.time)),
+                _Metric(Help.steps, l.steps, formatInteger(shown.steps, l.localeName)),
               ),
               _MetricRow(
-                _Metric(l.averageSpeed, speed(shown.averageKmh)),
+                _Metric(Help.averageSpeed, l.averageSpeed, speed(shown.averageKmh)),
                 _Metric(
+                    Help.remaining,
                     l.remaining,
                     remaining == 0
                         ? l.goalReached
@@ -154,8 +159,8 @@ class _HomePageState extends State<HomePage> {
               ),
               if (!idle)
                 _MetricRow(
-                  _Metric(l.currentSpeed, speed(_recorder.currentSpeedKmh)),
-                  _Metric(l.maxSpeed, speed(_recorder.maxSpeedKmh)),
+                  _Metric(Help.currentSpeed, l.currentSpeed, speed(_recorder.currentSpeedKmh)),
+                  _Metric(Help.maxSpeed, l.maxSpeed, speed(_recorder.maxSpeedKmh)),
                 ),
             ],
           ),
@@ -257,15 +262,19 @@ class _MetricRow extends StatelessWidget {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric(this.label, this.value);
+  const _Metric(this.help, this.label, this.value);
 
+  final Help help;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Padding(
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => showHelp(context, help),
+      child: Padding(
       padding: const EdgeInsets.all(8),
       child: Column(
         children: [
@@ -275,8 +284,19 @@ class _Metric extends StatelessWidget {
                 style: text.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w600)),
           ),
-          Text(label, textAlign: TextAlign.center, style: text.bodyMedium),
+          Text.rich(
+            TextSpan(text: '$label ', children: [
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Icon(Icons.help_outline,
+                    size: 14, color: Theme.of(context).colorScheme.outline),
+              ),
+            ]),
+            textAlign: TextAlign.center,
+            style: text.bodyMedium,
+          ),
         ],
+      ),
       ),
     );
   }

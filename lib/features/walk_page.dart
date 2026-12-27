@@ -9,6 +9,7 @@ import '../core/walk.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/files.dart';
 import 'diary_editor.dart';
+import 'help.dart';
 import 'map_page.dart';
 import 'route_map.dart';
 
@@ -71,24 +72,26 @@ class _WalkPageState extends State<WalkPage> {
         formatDecimal(value, l.localeName, digits: digits);
     final average = totals.averageKmh;
     final rows = [
-      (l.distance, '${number(totals.km, 2)} ${l.unitKm}'),
-      (l.walkTime, formatDuration(totals.time)),
-      (l.steps, formatInteger(totals.steps, l.localeName)),
+      (Help.distance, l.distance, '${number(totals.km, 2)} ${l.unitKm}'),
+      (Help.time, l.walkTime, formatDuration(totals.time)),
+      (Help.steps, l.steps, formatInteger(totals.steps, l.localeName)),
       if (average != null) ...[
-        (l.averageSpeed, '${number(average)} ${l.unitKmh}'),
+        (Help.averageSpeed, l.averageSpeed, '${number(average)} ${l.unitKmh}'),
         (
+          Help.pace,
           l.pace,
           '${formatDuration(Duration(seconds: (3600 / average).round()))} ${l.unitPace}'
         ),
       ],
       if (walk.maxSpeed > 0)
-        (l.maxSpeed, '${number(walk.maxSpeed * 3.6)} ${l.unitKmh}'),
+        (Help.maxSpeed, l.maxSpeed, '${number(walk.maxSpeed * 3.6)} ${l.unitKmh}'),
       if (height != null && totals.meters > 0) ...[
-        (l.climb, '≈ ${formatInteger(height.up, l.localeName)} ${l.unitM}'),
-        (l.descent, '≈ ${formatInteger(height.down, l.localeName)} ${l.unitM}'),
+        (Help.climb, l.climb, '≈ ${formatInteger(height.up, l.localeName)} ${l.unitM}'),
+        (Help.climb, l.descent, '≈ ${formatInteger(height.down, l.localeName)} ${l.unitM}'),
       ],
       if (totals.meters > 0)
         (
+          Help.calories,
           l.calories,
           '≈ ${formatInteger(estimateCalories(totals.meters), l.localeName)} ${l.unitKcal}'
         ),
@@ -99,6 +102,7 @@ class _WalkPageState extends State<WalkPage> {
               .add_Hm()
               .format(walk.startedAt)),
           actions: [
+            HelpPage.button(context, Help.walkPage),
             if (route != null && route.isNotEmpty)
               IconButton(
                 tooltip: l.exportGpx,
@@ -124,10 +128,17 @@ class _WalkPageState extends State<WalkPage> {
                   onPressed: () => enableOnlineMap(context, widget.settings),
                   child: Text(l.showMap),
                 ),
-              for (final (label, value) in rows)
+              for (final (help, label, value) in rows)
                 ListTile(
                   dense: true,
-                  title: Text(label),
+                  onTap: () => showHelp(context, help),
+                  title: Row(children: [
+                    Flexible(child: Text(label)),
+                    const SizedBox(width: 4),
+                    Icon(Icons.help_outline,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.outline),
+                  ]),
                   trailing: Text(value,
                       style: Theme.of(context).textTheme.titleMedium),
                 ),

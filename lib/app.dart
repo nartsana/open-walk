@@ -4,6 +4,7 @@ import 'core/settings_controller.dart';
 import 'core/theme.dart';
 import 'core/walk_announcer.dart';
 import 'core/walk_recorder.dart';
+import 'features/help.dart';
 import 'features/history_page.dart';
 import 'features/home_page.dart';
 import 'features/map_page.dart';
@@ -122,7 +123,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           alerts: widget.announcer.alerts),
     };
     return Scaffold(
-      appBar: AppBar(title: Text(_index == 0 ? l.appTitle : titles[_index])),
+      appBar: AppBar(
+        title: Text(_index == 0 ? l.appTitle : titles[_index]),
+        actions: [
+          HelpPage.button(
+              context,
+              const [
+                Help.home,
+                Help.mapPage,
+                Help.historyPage,
+                Help.stats,
+                Help.settings,
+              ][_index]),
+        ],
+      ),
       body: SafeArea(child: page),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,

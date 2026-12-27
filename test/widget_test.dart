@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_walk/app.dart';
 import 'package:open_walk/features/award_view.dart';
 import 'package:open_walk/features/bar_chart.dart';
+import 'package:open_walk/features/help.dart';
 import 'package:open_walk/platform/phone.dart';
 import 'package:open_walk/platform/updater.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -32,6 +33,7 @@ Future<SettingsController> pumpApp(
       options: () => settings.voice,
       goal: () => settings.goal,
       texts: () => currentTexts(settings.locale),
+      speechTexts: () => currentTexts(settings.locale),
       awardName: awardName);
   await tester.pumpWidget(OpenWalkApp(
       settings: settings,
@@ -182,5 +184,40 @@ void main() {
     await tester.tap(find.text('Включить'));
     await tester.pumpAndSettle();
     expect(settings.walkOptions.autoStart, isTrue);
+  });
+
+  for (final code in ['ru', 'en', 'ar']) {
+    testWidgets('every function is explained: $code', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpApp(tester, {'language': code});
+      final l = currentTexts(Locale(code));
+      for (final help in Help.values) {
+        showHelp(tester.element(find.byType(NavigationBar)), help);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(help.text(l)), findsOneWidget);
+        await tester.tap(find.text(l.gotIt));
+        await tester.pumpAndSettle();
+      }
+      // A tap on a number of the main screen explains it.
+      await tester.tap(find.textContaining(l.steps).first);
+      await tester.pumpAndSettle();
+      expect(find.text(l.helpSteps), findsOneWidget);
+    });
+  }
+
+  test('all explanations are listed on the help pages', () {
+    expect(
+        {
+          ...Help.home,
+          ...Help.mapPage,
+          ...Help.historyPage,
+          ...Help.walkPage,
+          ...Help.stats,
+          ...Help.settings,
+        },
+        Help.values.toSet());
   });
 }

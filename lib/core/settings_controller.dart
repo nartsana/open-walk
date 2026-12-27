@@ -56,6 +56,16 @@ class SettingsController extends ChangeNotifier {
   Future<void> setOnlineMap(bool value) =>
       _save(_prefs.setBool('onlineMap', value));
 
+  /// The language of the voice. Null means the language of the app.
+  Locale? get voiceLocale {
+    final code = _prefs.getString('voice.language');
+    return supportedLocales.where((l) => l.languageCode == code).firstOrNull;
+  }
+
+  Future<void> setVoiceLocale(Locale? value) => _save(value == null
+      ? _prefs.remove('voice.language')
+      : _prefs.setString('voice.language', value.languageCode));
+
   VoiceOptions get voice {
     bool flag(String key) => _prefs.getBool(key) ?? true;
     return VoiceOptions(

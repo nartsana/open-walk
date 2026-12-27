@@ -8,6 +8,7 @@ import '../core/walk_session.dart';
 import '../l10n/app_localizations.dart';
 import '../platform/files.dart';
 import 'confirm_dialog.dart';
+import 'help.dart';
 import 'route_map.dart';
 
 /// Export, backup, restoring and deletion of all data.
@@ -98,23 +99,23 @@ class DataSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    Widget item(IconData icon, String title, String text,
+    Widget item(Help help, IconData icon, String title, String text,
             Future<String?> Function() action) =>
-        ListTile(
+        WithHelp(help, child: ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(icon),
           title: Text(title),
           subtitle: Text(text),
           onTap: () => _run(context, action),
-        );
+        ));
     return Column(
       children: [
-        item(Icons.table_chart_outlined, l.exportCsv, l.exportCsvText,
+        item(Help.csv, Icons.table_chart_outlined, l.exportCsv, l.exportCsvText,
             () => _csv(l)),
-        item(Icons.save_alt, l.backup, l.backupText, () => _backup(l)),
-        item(Icons.restore, l.restoreBackup, l.restoreBackupText,
+        item(Help.backup, Icons.save_alt, l.backup, l.backupText, () => _backup(l)),
+        item(Help.restore, Icons.restore, l.restoreBackup, l.restoreBackupText,
             () => _restore(l)),
-        item(Icons.delete_forever_outlined, l.deleteAll, l.deleteAllHint,
+        item(Help.deleteAll, Icons.delete_forever_outlined, l.deleteAll, l.deleteAllHint,
             () => _deleteAll(context, l)),
       ],
     );

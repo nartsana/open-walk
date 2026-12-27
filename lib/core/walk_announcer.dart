@@ -41,6 +41,7 @@ class WalkAnnouncer {
     required this.options,
     required this.goal,
     required this.texts,
+    required this.speechTexts,
     required this.awardName,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
@@ -53,6 +54,9 @@ class WalkAnnouncer {
   final VoiceOptions Function() options;
   final DailyGoal Function() goal;
   final AppLocalizations Function() texts;
+
+  /// The voice may speak another language than the app.
+  final AppLocalizations Function() speechTexts;
 
   final String Function(Award, AppLocalizations) awardName;
   final DateTime Function() _now;
@@ -68,11 +72,13 @@ class WalkAnnouncer {
   Future<void> _tellAboutAwards(int walkId) async {
     final walks = await recorder.repository.finished();
     final awards = Statistics(walks, goal: goal(), now: _now()).awards;
-    final names = [
+    final earned = [
       for (final MapEntry(key: award, value: walk) in awards.entries)
-        if (walk.id == walkId) awardName(award, texts()),
+        if (walk.id == walkId) award,
     ];
-    if (names.isNotEmpty) _tell(texts().newAward, names.join('. '));
+    if (earned.isEmpty) return;
+    _tell((l) =>
+        (l.newAward, earned.map((a) => awardName(a, l)).join('. ')));
   }
 
   void _check() {
@@ -96,15 +102,15 @@ class WalkAnnouncer {
     final mark = km ~/ _everyKm;
     if (mark > _lastMark) {
       _lastMark = mark;
-      if (now.enabled) alerts.speak(summary(mark * _everyKm));
+      if (now.enabled) _speakSummary(mark * _everyKm);
     }
     if (done && !_goalTold) {
       _goalTold = true;
-      _tell(texts().goalReached, texts().goalReachedText);
+      _tell((l) => (l.goalReached, l.goalReachedText));
     }
     if (now.returnReminder && !_returnTold && !done && shouldReturn(goal())) {
       _returnTold = true;
-      _tell(texts().timeToReturn, texts().timeToReturnText);
+      _tell((l) => (l.timeToReturn, l.timeToReturnText));
     }
   }
 
@@ -118,9 +124,20 @@ class WalkAnnouncer {
             metersBack: back);
   }
 
-  void _tell(String title, String text) {
+  /// If the phone has no suitable voice, the same is shown as a notification:
+  /// silence would look like a fault.
+  Future<void> _speakSummary(double km) async {
+    final written = summary(km, texts());
+    if (await alerts.speak(summary(km, speechTexts()))) return;
+    await alerts.notify(texts().appTitle, written);
+  }
+
+  void _tell((String, String) Function(AppLocalizations) message) {
+    final (title, text) = message(texts());
     alerts.notify(title, text);
-    if (options().enabled) alerts.speak('$title. $text');
+    if (!options().enabled) return;
+    final (spokenTitle, spokenText) = message(speechTexts());
+    alerts.speak('$spokenTitle. $spokenText');
   }
 
   bool _isGoalDone() =>
@@ -130,8 +147,7 @@ class WalkAnnouncer {
           time: recorder.today.time) ==
       0;
 
-  String summary(double km) {
-    final l = texts();
+  String summary(double km, AppLocalizations l) {
     final now = options();
     final walk = recorder.walk;
     final speed = walk.averageKmh;
