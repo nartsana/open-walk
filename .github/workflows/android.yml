@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: [main]
+    branches: [main, stage-*]
   pull_request:
   workflow_dispatch:
 
@@ -21,19 +21,36 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.50.4
           cache: true
-      # Stage 1 has no native code of its own, so the standard Android project
-      # is generated here. Stage 2 will commit it to the repository.
-      - name: Generate the Android project
-        run: |
-          flutter create --platforms=android --org com.nartsana --project-name open_walk .
-          sed -i 's/android:label="open_walk"/android:label="Open Walk"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release
+      # The key is stored in the ANDROID_KEY secret as "password:base64 of the
+      # key file". Builds without it (forks) are signed with a debug key.
+      - name: Unpack the signing key
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+        run: |
+          if [ -n "$ANDROID_KEY" ]; then
+            printf '%s' "${ANDROID_KEY#*:}" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "::add-mask::${ANDROID_KEY%%:*}"
+            echo "KEYSTORE_PASSWORD=${ANDROID_KEY%%:*}" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "The ANDROID_KEY secret is missing"; exit 1
+          fi
+      - run: flutter build apk --release --build-number=$GITHUB_RUN_NUMBER
       - run: mv build/app/outputs/flutter-apk/app-release.apk open-walk.apk
+      - name: Check the signature and permissions
+        run: |
+          T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$T/apksigner" verify --print-certs open-walk.apk | grep -E 'DN|SHA-256' | head -2
+          "$T/aapt2" dump permissions open-walk.apk | tee permissions.txt
+          if grep -q android.permission.INTERNET permissions.txt; then
+            echo "The app must not have internet access"; exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: open-walk-apk
@@ -44,4 +61,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete dev --cleanup-tag --yes || true
-          gh release create dev open-walk.apk --prerelease --target "$GITHUB_SHA" --title "Open Walk: test build" --notes "Early test build. Only the timer works so far."
+          gh release create dev open-walk.apk --prerelease --target "$GITHUB_SHA" --title "Open Walk: test build" --notes "Early test build: timer, steps, GPS distance, speed and history."

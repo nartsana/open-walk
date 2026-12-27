@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 
 import 'core/settings_controller.dart';
 import 'core/theme.dart';
-import 'core/walk_session.dart';
+import 'core/walk_recorder.dart';
 import 'features/empty_section.dart';
+import 'features/history_page.dart';
 import 'features/home_page.dart';
 import 'features/settings_page.dart';
 import 'l10n/app_localizations.dart';
 
 class OpenWalkApp extends StatelessWidget {
-  const OpenWalkApp({super.key, required this.settings, required this.session});
+  const OpenWalkApp({super.key, required this.settings, required this.recorder});
 
   final SettingsController settings;
-  final WalkSession session;
+  final WalkRecorder recorder;
 
   @override
   Widget build(BuildContext context) {
@@ -28,24 +29,41 @@ class OpenWalkApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: settings.themeMode,
-        home: AppShell(settings: settings, session: session),
+        home: AppShell(settings: settings, recorder: recorder),
       ),
     );
   }
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.settings, required this.session});
+  const AppShell({super.key, required this.settings, required this.recorder});
 
   final SettingsController settings;
-  final WalkSession session;
+  final WalkRecorder recorder;
 
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.recorder.onAppResumed();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,9 +76,9 @@ class _AppShellState extends State<AppShell> {
       l.navSettings,
     ];
     final page = switch (_index) {
-      0 => HomePage(settings: widget.settings, session: widget.session),
+      0 => HomePage(settings: widget.settings, recorder: widget.recorder),
       1 => EmptySection(icon: Icons.map_outlined, title: l.mapEmpty),
-      2 => EmptySection(icon: Icons.history, title: l.historyEmpty),
+      2 => HistoryPage(recorder: widget.recorder),
       3 => EmptySection(icon: Icons.bar_chart, title: l.statsEmpty),
       _ => SettingsPage(settings: widget.settings),
     };

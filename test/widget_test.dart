@@ -2,15 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_walk/app.dart';
 import 'package:open_walk/core/settings_controller.dart';
-import 'package:open_walk/core/walk_session.dart';
+import 'package:open_walk/core/walk.dart';
+import 'package:open_walk/core/walk_recorder.dart';
+import 'package:open_walk/core/walk_sensors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fakes.dart';
+
 Future<SettingsController> pumpApp(
-    WidgetTester tester, Map<String, Object> saved) async {
+    WidgetTester tester, Map<String, Object> saved,
+    {FakeSensors? sensors, MemoryRepository? repository}) async {
   SharedPreferences.setMockInitialValues(saved);
   final settings = SettingsController(await SharedPreferences.getInstance());
-  await tester.pumpWidget(
-      OpenWalkApp(settings: settings, session: WalkSession()));
+  final recorder = WalkRecorder(
+      sensors: sensors ?? FakeSensors(),
+      repository: repository ?? MemoryRepository());
+  await recorder.init();
+  addTearDown(recorder.dispose);
+  await tester.pumpWidget(OpenWalkApp(settings: settings, recorder: recorder));
   await tester.pumpAndSettle();
   return settings;
 }
@@ -21,7 +30,17 @@ void main() {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await pumpApp(tester, {'language': code});
+      final now = DateTime.now();
+      final repository = MemoryRepository();
+      await repository.create(Walk(
+          startedAt: now,
+          endedAt: now,
+          meters: 12345,
+          steps: 23456,
+          walkingTime: const Duration(hours: 3)));
+      // An unfinished walk shows the fullest version of the main screen.
+      await repository.create(Walk(startedAt: now, meters: 1200));
+      await pumpApp(tester, {'language': code}, repository: repository);
 
       expect(Directionality.of(tester.element(find.byType(NavigationBar))),
           code == 'ar' ? TextDirection.rtl : TextDirection.ltr);
@@ -33,19 +52,32 @@ void main() {
     });
   }
 
-  testWidgets('start, pause, resume and finish', (tester) async {
-    await pumpApp(tester, {'language': 'ru'});
+  testWidgets('first walk: explanation, pause, finish, history',
+      (tester) async {
+    final sensors = FakeSensors()..access = LocationAccess.denied;
+    await pumpApp(tester, {'language': 'ru'}, sensors: sensors);
     await tester.tap(find.text('Начать'));
-    await tester.pump();
-    await tester.tap(find.text('Пауза'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Физическая активность'), findsOneWidget);
     await tester.tap(find.text('Продолжить'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Нет доступа к местоположению'), findsOneWidget);
+    sensors.stepEvents.add(77);
     await tester.pump();
+    await tester.pump();
+    expect(find.text('77'), findsOneWidget);
+
+    await tester.tap(find.text('Пауза'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Завершить'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Завершить'));
     await tester.pumpAndSettle();
     expect(find.text('Начать'), findsOneWidget);
+
+    await tester.tap(find.byType(NavigationDestination).at(2));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('77 шагов'), findsOneWidget);
   });
 
   testWidgets('default goal is 6 km and changes are saved', (tester) async {

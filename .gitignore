@@ -8,4 +8,6 @@ lib/l10n/app_localizations*.dart
 # signing keys must never be published
 *.jks
 *.keystore
+*.p12
+open-walk-key.txt
 key.properties

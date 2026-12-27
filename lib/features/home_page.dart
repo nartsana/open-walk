@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 
 import '../core/formatters.dart';
 import '../core/settings_controller.dart';
-import '../core/walk_session.dart';
+import '../core/walk_recorder.dart';
+import '../core/walk_sensors.dart';
+import '../core/walk_recorder.dart';
 import '../l10n/app_localizations.dart';
+import 'confirm_dialog.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.settings, required this.session});
+  const HomePage({super.key, required this.settings, required this.recorder});
 
   final SettingsController settings;
-  final WalkSession session;
+  final WalkRecorder recorder;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -20,18 +23,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   Timer? _ticker;
 
-  WalkSession get _session => widget.session;
+  WalkRecorder get _recorder => widget.recorder;
+  WalkStatus? _tickerStatus;
 
   @override
   void initState() {
     super.initState();
-    _session.addListener(_onSessionChanged);
+    _recorder.addListener(_onSessionChanged);
     _updateTicker();
   }
 
   @override
   void dispose() {
-    _session.removeListener(_onSessionChanged);
+    _recorder.removeListener(_onSessionChanged);
     _ticker?.cancel();
     super.dispose();
   }
@@ -40,30 +44,35 @@ class _HomePageState extends State<HomePage> {
 
   /// The screen is redrawn every second only while a walk is being recorded.
   void _updateTicker() {
+    if (_tickerStatus == _recorder.status) return;
+    _tickerStatus = _recorder.status;
     _ticker?.cancel();
-    _ticker = _session.status == WalkStatus.recording
+    _ticker = _tickerStatus == WalkStatus.recording
         ? Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}))
         : null;
   }
 
-  Future<void> _confirmFinish() async {
+  TrackingTexts _texts(AppLocalizations l) =>
+      (title: l.notificationTitle, text: l.notificationText);
+
+  Future<void> _start() async {
     final l = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.finishQuestion),
-        content: Text(l.finishNotSaved),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.cancel)),
-          TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l.finish)),
-        ],
-      ),
-    );
-    if (confirmed ?? false) _session.finish();
+    if (!widget.settings.permissionsExplained) {
+      final agreed = await confirm(context,
+          title: l.permissionsTitle,
+          text: l.permissionsText,
+          action: l.continueLabel);
+      if (!agreed) return;
+      await widget.settings.setPermissionsExplained();
+    }
+    await _recorder.start(_texts(l));
+  }
+
+  Future<void> _finish() async {
+    final l = AppLocalizations.of(context);
+    final agreed = await confirm(context,
+        title: l.finishQuestion, text: l.finishSaved, action: l.finish);
+    if (agreed) await _recorder.finish();
   }
 
   @override
@@ -71,12 +80,17 @@ class _HomePageState extends State<HomePage> {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final goal = widget.settings.goal;
-    final time = _session.walkingTime;
+    final idle = _recorder.status == WalkStatus.idle;
+    final day = _recorder.today;
+    // Between walks the screen shows the whole day.
+    final shown = idle ? day : _recorder.walk;
     final progress = goal.progress(
-        distanceKm: _session.distanceKm, steps: _session.steps, time: time);
+        distanceKm: day.km, steps: day.steps, time: day.time);
     final remaining = goal.remaining(
-        distanceKm: _session.distanceKm, steps: _session.steps, time: time);
-    final speed = _session.averageSpeedKmh;
+        distanceKm: day.km, steps: day.steps, time: day.time);
+    String speed(double? kmh) => kmh == null
+        ? '—'
+        : '${formatDecimal(kmh, l.localeName, digits: 1)} ${l.unitKmh}';
 
     return Column(
       children: [
@@ -102,9 +116,10 @@ class _HomePageState extends State<HomePage> {
                         child: FittedBox(
                           child: Column(
                             children: [
+                              Text(idle ? l.today : l.thisWalk,
+                                  style: theme.textTheme.titleMedium),
                               Text(
-                                formatDecimal(
-                                    _session.distanceKm, l.localeName),
+                                formatDecimal(shown.km, l.localeName),
                                 style: theme.textTheme.displayLarge
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
@@ -120,25 +135,24 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 20),
               _MetricRow(
-                _Metric(l.walkTime, formatDuration(time)),
-                _Metric(l.steps, formatInteger(_session.steps, l.localeName)),
+                _Metric(l.walkTime, formatDuration(shown.time)),
+                _Metric(l.steps, formatInteger(shown.steps, l.localeName)),
               ),
               _MetricRow(
-                _Metric(
-                    l.averageSpeed,
-                    speed == null
-                        ? '—'
-                        : '${formatDecimal(speed, l.localeName, digits: 1)} ${l.unitKmh}'),
+                _Metric(l.averageSpeed, speed(shown.averageKmh)),
                 _Metric(
                     l.remaining,
                     remaining == 0
                         ? l.goalReached
                         : formatGoalAmount(goal.type, remaining, l)),
               ),
+              if (!idle)
+                _MetricRow(
+                  _Metric(l.currentSpeed, speed(_recorder.currentSpeedKmh)),
+                  _Metric(l.maxSpeed, speed(_recorder.maxSpeedKmh)),
+                ),
               const SizedBox(height: 8),
-              Text(l.stageNotice,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall),
+              ..._hints(l),
             ],
           ),
         ),
@@ -148,6 +162,26 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
     );
+  }
+
+  List<Widget> _hints(AppLocalizations l) {
+    final sensors = _recorder.sensors;
+    final gps = switch (_recorder.gpsStatus) {
+      GpsStatus.off => null,
+      GpsStatus.searching => _Hint(l.gpsSearching),
+      GpsStatus.active => _Hint(l.gpsActive),
+      GpsStatus.denied => _Hint(l.gpsDenied, onFix: sensors.openAppSettings),
+      GpsStatus.approximate =>
+        _Hint(l.gpsApproximate, onFix: sensors.openAppSettings),
+      GpsStatus.disabled =>
+        _Hint(l.gpsDisabled, onFix: sensors.openGpsSettings),
+    };
+    return [
+      if (_recorder.restored) _Hint(l.restored),
+      if (gps != null) gps,
+      if (_recorder.status == WalkStatus.recording && _recorder.stepsDenied)
+        _Hint(l.stepsDenied, onFix: sensors.openAppSettings),
+    ];
   }
 
   List<Widget> _buttons(AppLocalizations l) {
@@ -161,23 +195,24 @@ class _HomePageState extends State<HomePage> {
         );
     final finish = Expanded(
       child: OutlinedButton.icon(
-        onPressed: _confirmFinish,
+        onPressed: _finish,
         icon: const Icon(Icons.stop),
         label: FittedBox(child: Text(l.finish)),
       ),
     );
     const gap = SizedBox(width: 12);
-    return switch (_session.status) {
-      WalkStatus.idle => [primary(l.start, Icons.play_arrow, _session.start)],
+    return switch (_recorder.status) {
+      WalkStatus.idle => [primary(l.start, Icons.play_arrow, _start)],
       WalkStatus.recording => [
           finish,
           gap,
-          primary(l.pause, Icons.pause, _session.pause)
+          primary(l.pause, Icons.pause, _recorder.pause)
         ],
       WalkStatus.paused => [
           finish,
           gap,
-          primary(l.resume, Icons.play_arrow, _session.resume)
+          primary(l.resume, Icons.play_arrow,
+              () => _recorder.resume(_texts(l)))
         ],
     };
   }
@@ -220,4 +255,24 @@ class _Metric extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A short message, with a button if the user can fix the problem.
+class _Hint extends StatelessWidget {
+  const _Hint(this.text, {this.onFix});
+
+  final String text;
+  final VoidCallback? onFix;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Text(text, textAlign: TextAlign.center),
+          if (onFix != null)
+            TextButton(
+              onPressed: onFix,
+              child: Text(AppLocalizations.of(context).openSettings),
+            ),
+        ],
+      );
 }

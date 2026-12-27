@@ -1,10 +1,7 @@
-import 'package:flutter/foundation.dart';
-
 enum WalkStatus { idle, recording, paused }
 
-/// State of the current walk. Contains no GPS or sensor code: in stage 2 the
-/// sources of distance and steps will feed this class.
-class WalkSession extends ChangeNotifier {
+/// State and timer of the current walk.
+class WalkSession {
   WalkSession({DateTime Function()? now}) : _now = now ?? DateTime.now;
 
   final DateTime Function() _now;
@@ -15,9 +12,6 @@ class WalkSession extends ChangeNotifier {
 
   WalkStatus get status => _status;
 
-  double get distanceKm => 0;
-  int get steps => 0;
-
   /// Walking time without pauses.
   Duration get walkingTime {
     final since = _resumedAt;
@@ -27,42 +21,38 @@ class WalkSession extends ChangeNotifier {
     return running.isNegative ? _accumulated : _accumulated + running;
   }
 
-  /// Average speed in km/h, or null while there is nothing to calculate from.
-  double? get averageSpeedKmh {
-    final seconds = walkingTime.inSeconds;
-    if (seconds == 0 || distanceKm == 0) return null;
-    return distanceKm / (seconds / Duration.secondsPerHour);
-  }
-
   void start() {
     if (_status != WalkStatus.idle) return;
     _accumulated = Duration.zero;
     _resumedAt = _now();
-    _setStatus(WalkStatus.recording);
+    _status = WalkStatus.recording;
   }
 
   void pause() {
     if (_status != WalkStatus.recording) return;
     _accumulated = walkingTime;
     _resumedAt = null;
-    _setStatus(WalkStatus.paused);
+    _status = WalkStatus.paused;
   }
 
   void resume() {
     if (_status != WalkStatus.paused) return;
     _resumedAt = _now();
-    _setStatus(WalkStatus.recording);
+    _status = WalkStatus.recording;
   }
 
   void finish() {
     if (_status == WalkStatus.idle) return;
     _accumulated = Duration.zero;
     _resumedAt = null;
-    _setStatus(WalkStatus.idle);
+    _status = WalkStatus.idle;
   }
 
-  void _setStatus(WalkStatus value) {
-    _status = value;
-    notifyListeners();
+  /// Brings back a walk that was interrupted by a crash. It stays paused until
+  /// the user decides what to do with it.
+  void restore(Duration walkingTime) {
+    if (_status != WalkStatus.idle) return;
+    _accumulated = walkingTime;
+    _status = WalkStatus.paused;
   }
 }

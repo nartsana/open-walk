@@ -1,0 +1,102 @@
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart' as permissions;
+import 'package:sensors_plus/sensors_plus.dart';
+
+import '../core/distance_tracker.dart';
+import '../core/step_detector.dart';
+import '../core/walk_sensors.dart';
+
+class DeviceSensors implements WalkSensors {
+  static const _stepChannel = EventChannel('open_walk/steps');
+
+  @override
+  Future<bool> stepsAllowed({required bool ask}) {
+    const permission = permissions.Permission.activityRecognition;
+    return ask ? permission.request().isGranted : permission.isGranted;
+  }
+
+  @override
+  Future<void> requestNotifications() async {
+    await permissions.Permission.notification.request();
+  }
+
+  @override
+  Future<LocationAccess> location({required bool ask}) async {
+    var permission = await Geolocator.checkPermission();
+    if (ask && permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission != LocationPermission.whileInUse &&
+        permission != LocationPermission.always) {
+      return LocationAccess.denied;
+    }
+    final accuracy = await Geolocator.getLocationAccuracy();
+    return accuracy == LocationAccuracyStatus.reduced
+        ? LocationAccess.approximate
+        : LocationAccess.granted;
+  }
+
+  @override
+  Future<bool> isGpsOn() => Geolocator.isLocationServiceEnabled();
+
+  @override
+  Stream<GeoFix> positions(TrackingTexts texts) => Geolocator.getPositionStream(
+        locationSettings: AndroidSettings(
+          accuracy: LocationAccuracy.best,
+          intervalDuration: const Duration(seconds: 2),
+          // Works without Google services and without the internet.
+          forceLocationManager: true,
+          // Keeps the recording going while the screen is off.
+          foregroundNotificationConfig: ForegroundNotificationConfig(
+            notificationTitle: texts.title,
+            notificationText: texts.text,
+            notificationChannelName: 'Open Walk',
+            enableWakeLock: true,
+            setOngoing: true,
+          ),
+        ),
+      ).map((p) => GeoFix(
+            latitude: p.latitude,
+            longitude: p.longitude,
+            accuracy: p.accuracy,
+            time: p.timestamp,
+            speed: p.speed,
+            altitude: p.altitude,
+          ));
+
+  @override
+  Stream<int> steps() async* {
+    int? last;
+    try {
+      await for (final event in _stepChannel.receiveBroadcastStream()) {
+        final total = event as int;
+        // The first value is the number of steps since the phone was turned on.
+        if (last != null && total > last) yield total - last;
+        last = total;
+      }
+    } on PlatformException {
+      // This phone has no step sensor.
+      yield* _stepsByAccelerometer();
+    }
+  }
+
+  Stream<int> _stepsByAccelerometer() {
+    final detector = StepDetector();
+    return accelerometerEventStream(
+            samplingPeriod: const Duration(milliseconds: 20))
+        .map((e) => detector.add(
+            e.x, e.y, e.z, e.timestamp.microsecondsSinceEpoch / 1e6))
+        .where((count) => count > 0);
+  }
+
+  @override
+  Future<void> openAppSettings() async {
+    await permissions.openAppSettings();
+  }
+
+  @override
+  Future<void> openGpsSettings() async {
+    await Geolocator.openLocationSettings();
+  }
+}

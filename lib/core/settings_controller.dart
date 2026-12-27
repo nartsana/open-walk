@@ -31,6 +31,13 @@ class SettingsController extends ChangeNotifier {
         type, _prefs.getDouble('goal.${type.name}') ?? type.defaultValue);
   }
 
+  /// Whether the user has already read why permissions are needed.
+  bool get permissionsExplained =>
+      _prefs.getBool('permissionsExplained') ?? false;
+
+  Future<void> setPermissionsExplained() =>
+      _save(_prefs.setBool('permissionsExplained', true));
+
   Future<void> setLocale(Locale? value) => _save(value == null
       ? _prefs.remove('language')
       : _prefs.setString('language', value.languageCode));
