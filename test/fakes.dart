@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:open_walk/core/distance_tracker.dart';
+import 'package:open_walk/core/route.dart';
 import 'package:open_walk/core/walk.dart';
+import 'package:open_walk/core/walk_announcer.dart';
 import 'package:open_walk/core/walk_options.dart';
 import 'package:open_walk/core/walk_sensors.dart';
 
@@ -56,7 +58,7 @@ class FakeSensors implements WalkSensors {
 
 class MemoryRepository implements WalkRepository {
   final walks = <int, Walk>{};
-  final points = <GeoFix>[];
+  final routes = <int, List<RoutePoint>>{};
 
   @override
   Future<int> create(Walk walk) async {
@@ -66,9 +68,9 @@ class MemoryRepository implements WalkRepository {
   }
 
   @override
-  Future<void> save(Walk walk, List<GeoFix> newPoints) async {
+  Future<void> save(Walk walk, List<RoutePoint> newPoints) async {
     await _put(walk.id!, walk);
-    points.addAll(newPoints);
+    (routes[walk.id!] ??= []).addAll(newPoints);
   }
 
   Future<void> _put(int id, Walk w) async => walks[id] = Walk(
@@ -84,6 +86,10 @@ class MemoryRepository implements WalkRepository {
   Future<void> delete(int id) async => walks.remove(id);
 
   @override
+  Future<List<RoutePoint>> route(int walkId) async =>
+      [...?routes[walkId]];
+
+  @override
   Future<Walk?> unfinished() async =>
       walks.values.where((w) => w.endedAt == null).firstOrNull;
 
@@ -92,6 +98,20 @@ class MemoryRepository implements WalkRepository {
       .where((w) =>
           w.endedAt != null && (since == null || !w.startedAt.isBefore(since)))
       .toList();
+}
+
+class FakeAlerts implements WalkAlerts {
+  final spoken = <String>[];
+  final notified = <String>[];
+
+  @override
+  Future<bool> speak(String text) async {
+    spoken.add(text);
+    return true;
+  }
+
+  @override
+  Future<void> notify(String title, String text) async => notified.add(title);
 }
 
 /// A point [north] metres to the north of a fixed place.

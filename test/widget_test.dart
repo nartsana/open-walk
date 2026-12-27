@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_walk/app.dart';
+import 'package:open_walk/platform/phone.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:open_walk/core/settings_controller.dart';
+import 'package:open_walk/core/route.dart';
 import 'package:open_walk/core/walk.dart';
+import 'package:open_walk/core/walk_announcer.dart';
 import 'package:open_walk/core/walk_recorder.dart';
 import 'package:open_walk/core/walk_sensors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,7 +23,14 @@ Future<SettingsController> pumpApp(
       repository: repository ?? MemoryRepository());
   await recorder.init();
   addTearDown(recorder.dispose);
-  await tester.pumpWidget(OpenWalkApp(settings: settings, recorder: recorder));
+  final announcer = WalkAnnouncer(
+      recorder: recorder,
+      alerts: FakeAlerts(),
+      options: () => settings.voice,
+      goal: () => settings.goal,
+      texts: () => currentTexts(settings.locale));
+  await tester.pumpWidget(OpenWalkApp(
+      settings: settings, recorder: recorder, announcer: announcer));
   await tester.pumpAndSettle();
   return settings;
 }
@@ -40,6 +51,12 @@ void main() {
           walkingTime: const Duration(hours: 3)));
       // An unfinished walk shows the fullest version of the main screen.
       await repository.create(Walk(startedAt: now, meters: 1200));
+      for (final id in [1, 2]) {
+        repository.routes[id] = [
+          for (var i = 0; i < 20; i++)
+            RoutePoint(fixAt(i * 20, now), startsSegment: i % 10 == 0),
+        ];
+      }
       await pumpApp(tester, {'language': code}, repository: repository);
 
       expect(Directionality.of(tester.element(find.byType(NavigationBar))),
@@ -48,6 +65,19 @@ void main() {
         await tester.tap(find.byType(NavigationDestination).at(i));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        if (i == 1) {
+          expect(find.byType(FlutterMap), findsOneWidget);
+          expect(find.byType(TileLayer), findsNothing,
+              reason: 'the map must not be downloaded without consent');
+        }
+        if (i == 2) {
+          await tester.tap(find.byType(ListTile).first);
+          await tester.pumpAndSettle();
+          expect(find.byType(FlutterMap), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
       }
     });
   }

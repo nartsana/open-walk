@@ -29,10 +29,14 @@ see Start "app opened"
 tap Start; see Continue "permissions explained"; tap Continue; sleep 3
 running "service runs while recording"; service
 move 40; see 'GPS is working' "GPS works"
+tap Map; see 'straight line' "route without a map"
+tap 'Show the map'; see 'IP address' "map is explained"; tap 'Turn on'; sleep 8
+see 'OpenStreetMap contributors' "map is on"
 adb exec-out screencap -p > screen.png
+tap Home
 PID=$(adb shell pidof $P)
 adb shell input keyevent KEYCODE_SLEEP; move 40; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
-see 0.0[89]\|0.1 "distance grows with the screen off"
+see '0\.(0[89]|1)' "distance grows with the screen off"
 adb shell input keyevent KEYCODE_HOME; sleep 1
 TASK=$(adb shell am stack list | grep $P | grep -oE 'taskId=[0-9]+' | head -1 | cut -d= -f2); echo "SMOKE task $TASK"
 adb shell am stack remove "$TASK" >/dev/null 2>&1; sleep 3
@@ -40,7 +44,7 @@ running "service survives swiping the app away"
 move 30
 [ "$(adb shell pidof $P)" = "$PID" ] && ok "same process" || bad "process was restarted"
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 4
-see 0.1[2-9] "recording went on after swiping away"
+see '0\.(1[2-9]|2)' "recording went on after swiping away"
 echo "SMOKE standing still"; sleep 85
 see 'Auto-pause' "auto-pause"
 running "service runs during auto-pause"
@@ -48,7 +52,10 @@ tap Resume; tap Pause; see Resume "user pause"
 service | grep -q WalkService && bad "service stopped on pause" || ok "service stopped on pause"
 tap Finish; tap Finish; see Start "finished"
 tap History; see steps "saved to history"
+tap 0; see Calories "walk details"; adb shell input keyevent KEYCODE_BACK; sleep 1
 tap Settings; adb shell input swipe 500 1200 500 500; sleep 1; tap 'Start automatically'; sleep 1; see 'no step sensor|permanent notification' "automatic start is explained"
+adb shell input swipe 500 1500 500 100 100; adb shell input swipe 500 1500 500 100 100; adb shell input swipe 500 1500 500 100 100; sleep 2
+see 'Version 0' "version is shown"
 adb logcat -d > logcat.txt
 grep -E 'FATAL|OpenWalk|flutter :|E/flutter|ForegroundService.*Exception' logcat.txt | head -40
 grep -qE 'FATAL EXCEPTION|E flutter' logcat.txt && bad "errors in the log" || ok "no errors in the log"

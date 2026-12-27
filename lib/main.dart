@@ -3,8 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/settings_controller.dart';
+import 'core/walk_announcer.dart';
 import 'core/walk_recorder.dart';
 import 'platform/device_sensors.dart';
+import 'platform/phone.dart';
 import 'platform/walk_database.dart';
 
 Future<void> main() async {
@@ -17,9 +19,18 @@ Future<void> main() async {
     options: () => settings.walkOptions,
   );
   await recorder.init();
+  final phone = Phone(() => settings.locale);
+  final announcer = WalkAnnouncer(
+    recorder: recorder,
+    alerts: phone,
+    options: () => settings.voice,
+    goal: () => settings.goal,
+    texts: () => currentTexts(settings.locale),
+  );
   settings.addListener(recorder.onOptionsChanged);
   runApp(OpenWalkApp(
     settings: settings,
     recorder: recorder,
+    announcer: announcer,
   ));
 }

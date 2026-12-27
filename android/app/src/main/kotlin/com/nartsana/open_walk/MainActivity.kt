@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
                 EventChannel(messenger, "open_walk/gps").setStreamHandler(GpsUpdates(context))
                 MethodChannel(messenger, "open_walk/service")
                     .setMethodCallHandler(ServiceCalls(context))
+                MethodChannel(messenger, "open_walk/app").setMethodCallHandler(AppCalls(context))
                 engine = it
             }
     }

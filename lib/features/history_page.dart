@@ -2,15 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/formatters.dart';
+import '../core/settings_controller.dart';
 import '../core/walk.dart';
 import '../core/walk_recorder.dart';
 import '../l10n/app_localizations.dart';
 import 'confirm_dialog.dart';
+import 'walk_page.dart';
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, required this.recorder});
+  const HistoryPage(
+      {super.key, required this.recorder, required this.settings});
 
   final WalkRecorder recorder;
+  final SettingsController settings;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -65,6 +69,11 @@ class _HistoryPageState extends State<HistoryPage> {
             ].join(' · '),
           ].join('\n')),
           isThreeLine: true,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => WalkPage(
+                  walk: walk,
+                  repository: widget.recorder.repository,
+                  settings: widget.settings))),
           trailing: IconButton(
             tooltip: l.delete,
             icon: const Icon(Icons.delete_outline),

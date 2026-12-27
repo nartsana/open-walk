@@ -60,6 +60,9 @@ class DistanceTracker {
   /// GPS, it cannot be wrong on some phones only.
   double lastLegSpeed = 0;
 
+  /// Whether the last stored point is not connected with the previous one.
+  bool startsSegment = true;
+
   GeoFix? _anchor;
   int _jumps = 0;
   final List<double> _speeds = [];
@@ -72,6 +75,7 @@ class DistanceTracker {
 
     final anchor = _anchor;
     if (anchor == null) {
+      startsSegment = true;
       _anchor = fix;
       return true;
     }
@@ -94,12 +98,14 @@ class DistanceTracker {
       if (++_jumps < 3) return false;
       _jumps = 0;
       _anchor = fix;
+      startsSegment = true;
       return true;
     }
     _jumps = 0;
     meters += moved;
     lastLegSpeed = moved / seconds;
     _anchor = fix;
+    startsSegment = false;
     return true;
   }
 

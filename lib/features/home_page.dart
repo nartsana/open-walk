@@ -4,16 +4,22 @@ import 'package:flutter/material.dart';
 
 import '../core/formatters.dart';
 import '../core/settings_controller.dart';
+import '../core/walk_announcer.dart';
 import '../core/walk_recorder.dart';
 import '../core/walk_session.dart';
 import '../l10n/app_localizations.dart';
 import 'confirm_dialog.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.settings, required this.recorder});
+  const HomePage(
+      {super.key,
+      required this.settings,
+      required this.recorder,
+      required this.announcer});
 
   final SettingsController settings;
   final WalkRecorder recorder;
+  final WalkAnnouncer announcer;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -179,6 +185,10 @@ class _HomePageState extends State<HomePage> {
     };
     return [
       if (_recorder.restored) _Hint(l.restored),
+      if (_recorder.status == WalkStatus.recording &&
+          widget.settings.voice.returnReminder &&
+          widget.announcer.shouldReturn(widget.settings.goal))
+        _Hint('${l.timeToReturn}. ${l.timeToReturnText}'),
       if (_recorder.waiting) _Hint(l.waitingForWalk),
       ...switch (_recorder.autoPause) {
         null => const [],

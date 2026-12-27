@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'daily_goal.dart';
+import 'walk_announcer.dart';
 import 'walk_options.dart';
 
 /// User settings, stored only on this phone.
@@ -48,6 +49,31 @@ class SettingsController extends ChangeNotifier {
           standard.gpsMode,
     );
   }
+
+  /// Maps are downloaded only after the user has agreed.
+  bool get onlineMap => _prefs.getBool('onlineMap') ?? false;
+
+  Future<void> setOnlineMap(bool value) =>
+      _save(_prefs.setBool('onlineMap', value));
+
+  VoiceOptions get voice {
+    bool flag(String key) => _prefs.getBool(key) ?? true;
+    return VoiceOptions(
+      enabled: flag('voice'),
+      everyKm: _prefs.getDouble('voice.everyKm') ?? 1,
+      time: flag('voice.time'),
+      speed: flag('voice.speed'),
+      remaining: flag('voice.remaining'),
+      returnReminder: flag('returnReminder'),
+    );
+  }
+
+  /// [key] is one of the keys used in [voice].
+  Future<void> setVoiceFlag(String key, bool value) =>
+      _save(_prefs.setBool(key, value));
+
+  Future<void> setVoiceEveryKm(double value) =>
+      _save(_prefs.setDouble('voice.everyKm', value));
 
   Future<void> setAutoPause(bool value) =>
       _save(_prefs.setBool('autoPause', value));

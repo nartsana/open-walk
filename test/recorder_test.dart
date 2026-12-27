@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:open_walk/core/route.dart';
 import 'package:open_walk/core/walk.dart';
 import 'package:open_walk/core/walk_recorder.dart';
 import 'package:open_walk/core/walk_sensors.dart';
@@ -56,6 +57,8 @@ void main() {
     expect(saved.steps, 100);
     expect(saved.walkingTime.inSeconds, 60);
     expect(await db.unfinished(), isNull);
+    final route = await db.route(saved.id!);
+    expect(route.map((p) => p.startsSegment), [true, false, true, false]);
     expect(recorder.today.meters, closeTo(80, 0.5));
     expect(recorder.today.averageKmh, closeTo(4.8, 0.05));
   });
@@ -69,13 +72,14 @@ void main() {
             meters: 1500,
             steps: 2000,
             walkingTime: const Duration(minutes: 20)),
-        [fixAt(0, now)]);
+        [RoutePoint(fixAt(0, now), startsSegment: true)]);
     wait(3600);
     final other = create();
     await other.init();
     expect(other.status, WalkStatus.paused);
     expect(other.restored, isTrue);
     expect(other.walk.meters, 1500);
+    expect(other.route, hasLength(1));
     expect(other.walk.time.inMinutes, 20);
     await other.finish();
     expect((await db.finished()).single.steps, 2000);

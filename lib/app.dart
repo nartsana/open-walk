@@ -2,18 +2,25 @@ import 'package:flutter/material.dart';
 
 import 'core/settings_controller.dart';
 import 'core/theme.dart';
+import 'core/walk_announcer.dart';
 import 'core/walk_recorder.dart';
 import 'features/empty_section.dart';
 import 'features/history_page.dart';
 import 'features/home_page.dart';
+import 'features/map_page.dart';
 import 'features/settings_page.dart';
 import 'l10n/app_localizations.dart';
 
 class OpenWalkApp extends StatelessWidget {
-  const OpenWalkApp({super.key, required this.settings, required this.recorder});
+  const OpenWalkApp(
+      {super.key,
+      required this.settings,
+      required this.recorder,
+      required this.announcer});
 
   final SettingsController settings;
   final WalkRecorder recorder;
+  final WalkAnnouncer announcer;
 
   @override
   Widget build(BuildContext context) {
@@ -29,17 +36,23 @@ class OpenWalkApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: settings.themeMode,
-        home: AppShell(settings: settings, recorder: recorder),
+        home: AppShell(
+            settings: settings, recorder: recorder, announcer: announcer),
       ),
     );
   }
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.settings, required this.recorder});
+  const AppShell(
+      {super.key,
+      required this.settings,
+      required this.recorder,
+      required this.announcer});
 
   final SettingsController settings;
   final WalkRecorder recorder;
+  final WalkAnnouncer announcer;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -79,12 +92,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       l.navSettings,
     ];
     final page = switch (_index) {
-      0 => HomePage(settings: widget.settings, recorder: widget.recorder),
-      1 => EmptySection(icon: Icons.map_outlined, title: l.mapEmpty),
-      2 => HistoryPage(recorder: widget.recorder),
+      0 => HomePage(
+          settings: widget.settings,
+          recorder: widget.recorder,
+          announcer: widget.announcer),
+      1 => MapPage(settings: widget.settings, recorder: widget.recorder),
+      2 => HistoryPage(recorder: widget.recorder, settings: widget.settings),
       3 => EmptySection(icon: Icons.bar_chart, title: l.statsEmpty),
       _ => SettingsPage(
-          settings: widget.settings, sensors: widget.recorder.sensors),
+          settings: widget.settings,
+          sensors: widget.recorder.sensors,
+          alerts: widget.announcer.alerts),
     };
     return Scaffold(
       appBar: AppBar(title: Text(_index == 0 ? l.appTitle : titles[_index])),

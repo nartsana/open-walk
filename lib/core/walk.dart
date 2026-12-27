@@ -1,4 +1,4 @@
-import 'distance_tracker.dart';
+import 'route.dart';
 
 /// A stored walk. [endedAt] is null while the walk is not finished.
 class Walk {
@@ -49,9 +49,11 @@ abstract interface class WalkRepository {
   Future<int> create(Walk walk);
 
   /// Saves the walk together with the new points of its route.
-  Future<void> save(Walk walk, List<GeoFix> newPoints);
+  Future<void> save(Walk walk, List<RoutePoint> newPoints);
 
   Future<void> delete(int id);
+
+  Future<List<RoutePoint>> route(int walkId);
 
   Future<Walk?> unfinished();
 

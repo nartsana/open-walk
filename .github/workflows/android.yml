@@ -24,6 +24,7 @@ jobs:
           flutter-version: 3.50.4
           cache: true
       - run: flutter pub get
+      - run: git diff pubspec.lock
       - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
@@ -48,9 +49,12 @@ jobs:
           T=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$T/apksigner" verify --print-certs open-walk.apk | grep -E 'DN|SHA-256' | head -2
           "$T/aapt2" dump permissions open-walk.apk | tee permissions.txt
-          if grep -q android.permission.INTERNET permissions.txt; then
-            echo "The app must not have internet access"; exit 1
-          fi
+          # A library must not add a new permission unnoticed.
+          grep -oE "android\.permission\.[A-Z_]+" permissions.txt | sort -u > found.txt
+          printf 'android.permission.%s\n' ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION \
+            ACTIVITY_RECOGNITION FOREGROUND_SERVICE FOREGROUND_SERVICE_HEALTH \
+            FOREGROUND_SERVICE_LOCATION INTERNET POST_NOTIFICATIONS WAKE_LOCK | sort > allowed.txt
+          diff allowed.txt found.txt
       - uses: actions/upload-artifact@v4
         with:
           name: open-walk-apk
@@ -61,4 +65,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete dev --cleanup-tag --yes || true
-          gh release create dev open-walk.apk --prerelease --target "$GITHUB_SHA" --title "Open Walk: test build" --notes "Early test build: steps, GPS distance, auto-pause, optional automatic start, history."
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: //;s/+.*//')
+          gh release create dev open-walk.apk --prerelease --target "$GITHUB_SHA" --title "Open Walk $V" --notes "Test build. Steps, GPS distance, map, way back, voice prompts, auto-pause, history."
+

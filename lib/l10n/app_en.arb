@@ -38,7 +38,7 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "privacy": "Privacy",
-  "privacyText": "No registration, ads or analytics. Your data stays on this phone.",
+  "privacyText": "No registration, ads or analytics. Your data stays on this phone. The network is used only for the map, if you turn it on.",
   "today": "Today",
   "thisWalk": "This walk",
   "currentSpeed": "Current speed",
@@ -82,5 +82,120 @@
   "notificationPaused": "Auto-pause",
   "notificationPausedText": "Recording will resume when you walk",
   "notificationWaiting": "Waiting for a walk",
-  "notificationWaitingText": "Only steps are counted, GPS is off"
+  "notificationWaitingText": "Only steps are counted, GPS is off",
+  "mapEmptyText": "Start a walk: the route is drawn even without the internet.",
+  "routeWithoutMap": "The route is shown without a map.",
+  "showMap": "Show the map",
+  "onlineMap": "OpenStreetMap map",
+  "onlineMapText": "Needs the internet. Turned off, the app does not use the network.",
+  "onlineMapExplanation": "Pictures of the map are downloaded from the OpenStreetMap servers. They will see your IP address and which area you are viewing.\n\nYour walks, steps and routes are not sent anywhere.\n\nPlaces you have viewed are kept on the phone for a while and can open without the internet.",
+  "toStart": "Back to the start",
+  "toReturnPoint": "Back to your point",
+  "sameWay": "The same way back",
+  "straightLine": "In a straight line",
+  "returnPointHint": "Press and hold the map to set another place to return to",
+  "clearReturnPoint": "Return to the start instead",
+  "distance": "Distance",
+  "pace": "Pace",
+  "unitPace": "min/km",
+  "unitM": "m",
+  "unitKcal": "kcal",
+  "climb": "Climb",
+  "descent": "Descent",
+  "calories": "Calories",
+  "approximateNote": "Calories are estimated for a weight of 70 kg. Height from GPS is approximate.",
+  "voice": "Voice and reminders",
+  "voicePrompts": "Voice prompts",
+  "voiceEvery": "Speak every",
+  "voiceTest": "Test the voice",
+  "voiceSample": "Voice prompts are on. Have a good walk!",
+  "voiceMissing": "The phone has no offline voice for this language. Install it in the speech settings.",
+  "returnReminder": "Remind me to turn back",
+  "returnReminderText": "When the way back is enough to reach the daily goal.",
+  "timeToReturn": "Time to turn back",
+  "timeToReturnText": "The way back is about enough to reach your goal.",
+  "goalReachedText": "Well done, today's goal is complete.",
+  "version": "Version",
+  "downloadPage": "Open the download page",
+  "sayDistance": "Distance: {text}",
+  "sayTime": "Time: {text}",
+  "saySpeed": "Average speed: {text}",
+  "sayRemaining": "To your goal: {text}",
+  "sayKm": "{count, plural, one{{value} kilometre} other{{value} kilometres}}",
+  "sayKmh": "{count, plural, one{{value} kilometre per hour} other{{value} kilometres per hour}}",
+  "saySteps": "{count, plural, one{{value} step} other{{value} steps}}",
+  "sayHours": "{count, plural, one{1 hour} other{{count} hours}}",
+  "sayMinutes": "{count, plural, one{1 minute} other{{count} minutes}}",
+  "@sayDistance": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "@sayTime": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "@saySpeed": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "@sayRemaining": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "@sayKm": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@sayKmh": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@saySteps": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "@sayHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@sayMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

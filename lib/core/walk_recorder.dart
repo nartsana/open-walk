@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'auto_start_detector.dart';
 import 'distance_tracker.dart';
+import 'route.dart';
 import 'walk.dart';
 import 'walk_options.dart';
 import 'walk_sensors.dart';
@@ -52,7 +53,8 @@ class WalkRecorder extends ChangeNotifier {
   int? _walkId;
   DateTime? _startedAt;
   Totals _finishedToday = Totals.zero;
-  List<GeoFix> _newPoints = [];
+  List<RoutePoint> _newPoints = [];
+  List<RoutePoint> _route = [];
 
   StreamSubscription<GeoFix>? _gps;
   StreamSubscription<StepEvent>? _stepEvents;
@@ -85,6 +87,43 @@ class WalkRecorder extends ChangeNotifier {
   /// True while the app is waiting for a walk to begin by itself.
   bool get waiting => _detector != null;
 
+  int? get walkId => _walkId;
+
+  /// The route of the current walk.
+  List<RoutePoint> get route => _route;
+
+  /// The last accurate GPS point of the current walk.
+  GeoFix? position;
+
+  /// The place to return to, if it is not the beginning of the walk.
+  GeoFix? returnPoint;
+
+  void setReturnPoint(double latitude, double longitude) {
+    returnPoint = GeoFix(
+        latitude: latitude, longitude: longitude, accuracy: 0, time: _now());
+    notifyListeners();
+  }
+
+  void clearReturnPoint() {
+    returnPoint = null;
+    notifyListeners();
+  }
+
+  GeoFix? get _here => position ?? _route.lastOrNull?.fix;
+  GeoFix? get _destination => returnPoint ?? _route.firstOrNull?.fix;
+
+  /// The way back along the walked route, or null if it is not known.
+  double? get metersBack {
+    final from = _here, to = _destination;
+    return from == null || to == null ? null : distanceAlong(_route, from, to);
+  }
+
+  /// In a straight line: the real way is longer.
+  double? get metersBackStraight {
+    final from = _here, to = _destination;
+    return from == null || to == null ? null : distanceBetween(from, to);
+  }
+
   WalkStatus get status => _session.status;
 
   Totals get walk => Totals(_tracker.meters, _steps, _session.walkingTime);
@@ -108,6 +147,7 @@ class WalkRecorder extends ChangeNotifier {
       _steps = walk.steps;
       _session.restore(walk.walkingTime);
       restored = true;
+      _route = await repository.route(walk.id!);
     }
     await _loadToday();
   }
@@ -182,6 +222,7 @@ class WalkRecorder extends ChangeNotifier {
     _tracker = DistanceTracker();
     _steps = steps;
     _newPoints = [];
+    _clearRoute();
     _startedByItself = byItself;
     _startedAt = _now();
     _session.start();
@@ -200,6 +241,7 @@ class WalkRecorder extends ChangeNotifier {
     _session.finish();
     _tracker = DistanceTracker();
     _steps = 0;
+    _clearRoute();
     _walkId = null;
     restored = false;
     _finishedByUserAt = byItself ? null : _now();
@@ -207,6 +249,12 @@ class WalkRecorder extends ChangeNotifier {
     await _updateWaiting();
     if (!waiting) await sensors.hideBackgroundWork();
     notifyListeners();
+  }
+
+  void _clearRoute() {
+    _route = [];
+    position = null;
+    returnPoint = null;
   }
 
   // Sensors of the current walk.
@@ -307,6 +355,7 @@ class WalkRecorder extends ChangeNotifier {
   void _onFix(GeoFix fix) {
     if (status != WalkStatus.recording) return;
     final accurate = fix.accuracy <= DistanceTracker.maxAccuracy;
+    if (accurate) position = fix;
     gpsStatus = accurate ? GpsStatus.active : GpsStatus.searching;
     final now = _now();
     final looksLikeVehicle = accurate &&
@@ -321,14 +370,20 @@ class WalkRecorder extends ChangeNotifier {
       // Take back the distance made since the last sign of walking.
       _tracker.rollBack();
       _tracker.breakTrack();
-      _newPoints.removeWhere((p) => p.time.isAfter(_lastMove));
+      bool isRide(RoutePoint p) => p.fix.time.isAfter(_lastMove);
+      _newPoints.removeWhere(isRide);
+      _route.removeWhere(isRide);
       if (_autoPauseEnabled) {
         _enqueue(() => _pauseByItself(AutoPauseReason.vehicle));
       }
     }
     if (!_inVehicle) {
       final before = _tracker.meters;
-      if (_tracker.add(fix)) _newPoints.add(fix);
+      if (_tracker.add(fix)) {
+        final point = RoutePoint(fix, startsSegment: _tracker.startsSegment);
+        _newPoints.add(point);
+        _route.add(point);
+      }
       // Steps are not felt, for example, when the phone is in a pram.
       if (_tracker.meters > before && _tracker.lastLegSpeed <= _vehicleSpeed) {
         _lastMove = now;

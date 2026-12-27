@@ -1,14 +1,12 @@
 import 'dart:ui';
 
 import '../core/walk_sensors.dart';
-import '../l10n/app_localizations.dart';
+import 'phone.dart';
 
 /// Texts for the notification, which is shown without any screen being open.
 ({String title, String text}) notificationTexts(
     BackgroundWork work, Locale? chosen) {
-  final code = (chosen ?? PlatformDispatcher.instance.locale).languageCode;
-  final l = lookupAppLocalizations(
-      Locale(const ['ru', 'ar'].contains(code) ? code : 'en'));
+  final l = currentTexts(chosen);
   return switch (work) {
     BackgroundWork.recording => (
         title: l.notificationTitle,

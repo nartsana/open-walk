@@ -3,17 +3,36 @@ import 'package:flutter/material.dart';
 import '../core/daily_goal.dart';
 import '../core/formatters.dart';
 import '../core/settings_controller.dart';
+import '../core/walk_announcer.dart';
 import '../core/walk_options.dart';
 import '../core/walk_sensors.dart';
 import '../l10n/app_localizations.dart';
+import '../platform/phone.dart';
 import 'confirm_dialog.dart';
+import 'map_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage(
-      {super.key, required this.settings, required this.sensors});
+      {super.key,
+      required this.settings,
+      required this.sensors,
+      required this.alerts});
 
   final SettingsController settings;
   final WalkSensors sensors;
+  final WalkAlerts alerts;
+
+  Future<void> _testVoice(BuildContext context) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (await alerts.speak(l.voiceSample)) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(l.voiceMissing),
+      duration: const Duration(seconds: 10),
+      action: SnackBarAction(
+          label: l.openSettings, onPressed: Phone.openVoiceSettings),
+    ));
+  }
 
   Future<void> _setAutoStart(BuildContext context, bool value) async {
     if (!value) return settings.setAutoStart(false);
@@ -47,6 +66,12 @@ class SettingsPage extends StatelessWidget {
       builder: (context, _) {
         final goal = settings.goal;
         final options = settings.walkOptions;
+        final voice = settings.voice;
+        Widget voicePart(String label, String key, bool value) => FilterChip(
+              label: Text(label),
+              selected: value,
+              onSelected: (v) => settings.setVoiceFlag(key, v),
+            );
         String minutes(Duration d) => d.inSeconds < 60
             ? '${d.inSeconds} ${l.unitSec}'
             : '${d.inMinutes} ${l.unitMin}';
@@ -143,6 +168,55 @@ class SettingsPage extends StatelessWidget {
               onTap: sensors.openBatterySettings,
             ),
             const Divider(height: 32),
+            _Header(l.voice),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.voicePrompts),
+              value: voice.enabled,
+              onChanged: (v) => settings.setVoiceFlag('voice', v),
+            ),
+            if (voice.enabled) ...[
+              _Choice<double>(
+                label: l.voiceEvery,
+                value: voice.everyKm,
+                options: {
+                  for (final km in const [0.5, 1.0, 2.0, 5.0])
+                    km: formatGoalAmount(GoalType.distance, km, l),
+                },
+                onChanged: settings.setVoiceEveryKm,
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  voicePart(l.walkTime, 'voice.time', voice.time),
+                  voicePart(l.averageSpeed, 'voice.speed', voice.speed),
+                  voicePart(l.remaining, 'voice.remaining', voice.remaining),
+                ],
+              ),
+              TextButton.icon(
+                onPressed: () => _testVoice(context),
+                icon: const Icon(Icons.volume_up),
+                label: Text(l.voiceTest),
+              ),
+            ],
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.returnReminder),
+              subtitle: Text(l.returnReminderText),
+              value: voice.returnReminder,
+              onChanged: (v) => settings.setVoiceFlag('returnReminder', v),
+            ),
+            const Divider(height: 32),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.onlineMap),
+              subtitle: Text(l.onlineMapText),
+              value: settings.onlineMap,
+              onChanged: (v) => v
+                  ? enableOnlineMap(context, settings)
+                  : settings.setOnlineMap(false),
+            ),
+            const Divider(height: 32),
             _Choice<String>(
               label: l.language,
               value: settings.locale?.languageCode ?? '',
@@ -168,6 +242,17 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 32),
             _Header(l.privacy),
             Text(l.privacyText),
+            const Divider(height: 32),
+            FutureBuilder(
+              future: Phone.version(),
+              builder: (context, version) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${l.version} ${version.data ?? ''}'),
+                subtitle: Text(l.downloadPage),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => Phone.openUrl(Phone.downloadPage),
+              ),
+            ),
           ],
         );
       },
