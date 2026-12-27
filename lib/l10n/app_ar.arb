@@ -150,7 +150,7 @@
   "newAward": "جائزة جديدة",
   "awardEarned": "تم الحصول عليها",
   "awardNotEarned": "لم يتم الحصول عليها بعد",
-  "awardWalks": "{count, plural, =1{أول جولة} few{{count} جولات} other{{count} جولة}}",
+  "awardWalks": "{count, plural, few{{count} جولات} other{{count} جولة}}",
   "awardTotalKm": "{value} كم إجمالًا",
   "awardWalkKm": "{value} كم في جولة",
   "awardDaySteps": "{value} خطوة في يوم",
@@ -195,5 +195,6 @@
   "updateFailed": "لم ينجح الأمر. تحقق من الإنترنت وحاول مجددًا، وسيستمر التنزيل من حيث توقف.",
   "updateFinishWalk": "أنهِ الجولة لتتمكن من التحديث.",
   "autoUpdate": "التحقق من التحديثات مرة يوميًا",
-  "autoUpdateText": "يسأل GitHub عن إصدار جديد عند فتح التطبيق"
+  "autoUpdateText": "يسأل GitHub عن إصدار جديد عند فتح التطبيق",
+  "awardFirstWalk": "أول جولة"
 }

@@ -222,7 +222,7 @@
   "newAward": "New award",
   "awardEarned": "Earned",
   "awardNotEarned": "Not earned yet",
-  "awardWalks": "{count, plural, one{First walk} other{{count} walks}}",
+  "awardWalks": "{count, plural, one{{count} walk} other{{count} walks}}",
   "awardTotalKm": "{value} km in total",
   "awardWalkKm": "{value} km in one walk",
   "awardDaySteps": "{value} steps in a day",
@@ -326,5 +326,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "awardFirstWalk": "First walk"
 }

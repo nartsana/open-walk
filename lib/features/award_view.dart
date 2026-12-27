@@ -7,7 +7,8 @@ import '../l10n/app_localizations.dart';
 String awardName(Award award, AppLocalizations l) {
   final value = formatInteger(award.value, l.localeName);
   return switch (award.kind) {
-    AwardKind.walks => l.awardWalks(award.value),
+    AwardKind.walks =>
+      award.value == 1 ? l.awardFirstWalk : l.awardWalks(award.value),
     AwardKind.totalKm => l.awardTotalKm(value),
     AwardKind.walkKm => l.awardWalkKm(value),
     AwardKind.daySteps => l.awardDaySteps(value),

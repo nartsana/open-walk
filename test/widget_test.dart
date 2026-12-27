@@ -102,7 +102,10 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(FlutterMap), findsOneWidget);
           expect(tester.takeException(), isNull);
-          await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
+          // Not over the map, which moves by itself.
+          await tester.dragFrom(const Offset(160, 500), const Offset(0, -400));
+          await tester.pumpAndSettle();
+          await tester.dragFrom(const Offset(20, 540), const Offset(0, -3000));
           await tester.pumpAndSettle();
           expect(find.byType(TextField), findsOneWidget);
           expect(tester.takeException(), isNull);
