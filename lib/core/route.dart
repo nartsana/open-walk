@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'daily_goal.dart';
 import 'distance_tracker.dart';
 import 'walk.dart';
