@@ -30,8 +30,9 @@ class MapPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([settings, recorder]),
       builder: (context, _) {
-        final position = recorder.position;
-        if (recorder.route.isEmpty) {
+        final position =
+            recorder.position ?? recorder.route.lastOrNull?.fix;
+        if (position == null) {
           return EmptySection(
             icon: Icons.map_outlined,
             title: l.mapEmpty,
@@ -59,12 +60,13 @@ class MapPage extends StatelessWidget {
               child: RouteMap(
                 route: recorder.route,
                 onlineMap: settings.onlineMap,
-                position: position ?? recorder.route.last.fix,
+                position: position,
                 returnPoint: recorder.returnPoint,
                 onLongPress: recorder.setReturnPoint,
               ),
             ),
-            _WayBack(recorder: recorder),
+            if (recorder.metersBackStraight != null)
+              _WayBack(recorder: recorder),
           ],
         );
       },

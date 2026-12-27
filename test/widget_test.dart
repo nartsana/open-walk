@@ -75,7 +75,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(FlutterMap), findsOneWidget);
           expect(tester.takeException(), isNull);
-          await tester.pageBack();
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
         }
       }

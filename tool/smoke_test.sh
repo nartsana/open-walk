@@ -29,7 +29,7 @@ see Start "app opened"
 tap Start; see Continue "permissions explained"; tap Continue; sleep 3
 running "service runs while recording"; service
 move 40; see 'GPS is working' "GPS works"
-tap Map; see 'straight line' "route without a map"
+tap Map; see 'straight line: ≈ 0' "route without a map"
 tap 'Show the map'; see 'IP address' "map is explained"; tap 'Turn on'; sleep 8
 see 'OpenStreetMap contributors' "map is on"
 adb exec-out screencap -p > screen.png
@@ -52,7 +52,7 @@ tap Resume; tap Pause; see Resume "user pause"
 service | grep -q WalkService && bad "service stopped on pause" || ok "service stopped on pause"
 tap Finish; tap Finish; see Start "finished"
 tap History; see steps "saved to history"
-tap 0; see Calories "walk details"; adb shell input keyevent KEYCODE_BACK; sleep 1
+tap 0; see Pace "walk details"; adb shell input keyevent KEYCODE_BACK; sleep 1
 tap Settings; adb shell input swipe 500 1200 500 500; sleep 1; tap 'Start automatically'; sleep 1; see 'no step sensor|permanent notification' "automatic start is explained"
 adb shell input swipe 500 1500 500 100 100; adb shell input swipe 500 1500 500 100 100; adb shell input swipe 500 1500 500 100 100; sleep 2
 see 'Version 0' "version is shown"

@@ -61,21 +61,35 @@ bool isTimeToReturn(
   const threshold = 8.0;
   var up = 0.0, down = 0.0;
   double? smooth;
-  double? level;
+  // The last turning point and the furthest height reached after it.
+  var from = 0.0, to = 0.0;
+
+  void count() {
+    final change = to - from;
+    if (change >= threshold) up += change;
+    if (change <= -threshold) down -= change;
+  }
+
   for (final point in route) {
     final altitude = point.fix.altitude;
     if (altitude == 0) continue; // unknown
-    smooth = smooth == null || point.startsSegment
-        ? altitude
-        : smooth + (altitude - smooth) * 0.2;
-    if (level == null || point.startsSegment) {
-      level = smooth;
-    } else if ((smooth - level).abs() >= threshold) {
-      up += max(0, smooth - level);
-      down += max(0, level - smooth);
-      level = smooth;
+    if (smooth == null || point.startsSegment) {
+      count();
+      smooth = from = to = altitude;
+      continue;
+    }
+    smooth += (altitude - smooth) * 0.2;
+    final rising = to >= from;
+    if (rising ? smooth >= to : smooth <= to) {
+      to = smooth;
+    } else if ((smooth - to).abs() >= threshold ||
+        (to - from).abs() < threshold && (smooth - from).abs() > (to - from).abs()) {
+      count();
+      if ((to - from).abs() >= threshold) from = to;
+      to = smooth;
     }
   }
+  count();
   return (up: up, down: down);
 }
 

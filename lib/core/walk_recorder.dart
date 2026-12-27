@@ -380,9 +380,13 @@ class WalkRecorder extends ChangeNotifier {
     if (!_inVehicle) {
       final before = _tracker.meters;
       if (_tracker.add(fix)) {
-        final point = RoutePoint(fix, startsSegment: _tracker.startsSegment);
-        _newPoints.add(point);
-        _route.add(point);
+        final points = [
+          if (_tracker.startsSegment)
+            RoutePoint(_tracker.legStart!, startsSegment: true),
+          RoutePoint(fix, startsSegment: false),
+        ];
+        _newPoints.addAll(points);
+        _route.addAll(points);
       }
       // Steps are not felt, for example, when the phone is in a pram.
       if (_tracker.meters > before && _tracker.lastLegSpeed <= _vehicleSpeed) {

@@ -36,6 +36,7 @@ class GpsUpdates(context: Context) : EventChannel.StreamHandler, LocationListene
     override fun onLocationChanged(location: Location) {
         // The clock of the phone: the time from some GPS chips is wrong.
         val age = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
+        if (age > 30_000) return // an old place remembered by the phone
         sink?.success(
             listOf(
                 location.latitude,

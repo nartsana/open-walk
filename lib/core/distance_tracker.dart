@@ -60,24 +60,29 @@ class DistanceTracker {
   /// GPS, it cannot be wrong on some phones only.
   double lastLegSpeed = 0;
 
-  /// Whether the last stored point is not connected with the previous one.
+  /// The beginning of the last counted leg.
+  GeoFix? legStart;
+
+  /// Whether that leg is not connected with the previous one.
   bool startsSegment = true;
 
+  bool _connected = false;
   GeoFix? _anchor;
   int _jumps = 0;
   final List<double> _speeds = [];
   DateTime? _lastFix;
 
-  /// Returns true if the point should be stored as a part of the route.
+  /// Returns true if the way from [legStart] to this point has been counted.
+  /// A first point alone proves nothing: GPS often begins with a wrong one.
   bool add(GeoFix fix) {
     if (fix.accuracy > maxAccuracy) return false;
     _addSpeed(fix);
 
     final anchor = _anchor;
     if (anchor == null) {
-      startsSegment = true;
       _anchor = fix;
-      return true;
+      _connected = false;
+      return false;
     }
     final seconds = fix.time.difference(anchor.time).inMilliseconds / 1000;
     if (seconds <= 0) return false;
@@ -98,14 +103,16 @@ class DistanceTracker {
       if (++_jumps < 3) return false;
       _jumps = 0;
       _anchor = fix;
-      startsSegment = true;
-      return true;
+      _connected = false;
+      return false;
     }
     _jumps = 0;
     meters += moved;
     lastLegSpeed = moved / seconds;
+    legStart = anchor;
+    startsSegment = !_connected;
+    _connected = true;
     _anchor = fix;
-    startsSegment = false;
     return true;
   }
 

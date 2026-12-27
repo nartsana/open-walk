@@ -156,6 +156,16 @@ void main() {
           'Distance: 0.5 kilometres. To your goal: 5.5 kilometres');
     });
 
+    test('a wrong first point does not become the start', () async {
+      await recorder.finish();
+      north = 5000000;
+      await recorder.start();
+      sensors.gps.add(fixAt(north, now));
+      north = 0;
+      await walk(500);
+      expect(recorder.metersBack, closeTo(500, 90));
+    });
+
     test('own return point changes the way back', () async {
       await walk(1000);
       expect(recorder.metersBack, closeTo(1000, 80));
