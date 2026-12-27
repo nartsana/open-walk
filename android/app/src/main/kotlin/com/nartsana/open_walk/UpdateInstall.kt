@@ -81,6 +81,7 @@ class UpdateReceiver : BroadcastReceiver() {
             Log.w("OpenWalk", "Update: " +
                 intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
         }
-        UpdateInstall.finish("cancelled")
+        UpdateInstall.finish(
+            if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "cancelled" else "failed")
     }
 }

@@ -25,6 +25,10 @@ jobs:
           cache: true
       # Two versions, to check updating from one to the other.
       - run: |
+          # Both must be signed with the same key, as real versions are.
+          export KEYSTORE_PATH=$RUNNER_TEMP/test.p12 KEYSTORE_PASSWORD=test-only
+          keytool -genkeypair -keystore $KEYSTORE_PATH -storetype PKCS12 -storepass $KEYSTORE_PASSWORD \
+            -alias openwalk -keyalg RSA -keysize 2048 -validity 30 -dname CN=Test
           A=build/app/outputs/flutter-apk/app-release.apk
           mkdir new
           flutter build apk --release --target-platform android-x64 --build-name=9.9.9 --build-number=1002

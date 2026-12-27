@@ -196,5 +196,6 @@
   "updateFinishWalk": "أنهِ الجولة لتتمكن من التحديث.",
   "autoUpdate": "التحقق من التحديثات مرة يوميًا",
   "autoUpdateText": "يسأل GitHub عن إصدار جديد عند فتح التطبيق",
-  "awardFirstWalk": "أول جولة"
+  "awardFirstWalk": "أول جولة",
+  "updateRejected": "لم يثبّت Android التحديث. احفظ نسخة احتياطية ثم ثبّت الملف من صفحة التنزيل."
 }

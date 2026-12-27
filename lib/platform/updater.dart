@@ -18,6 +18,9 @@ enum UpdateState {
 
   /// Android must first be told to trust this app with installing.
   needsPermission,
+
+  /// Android has refused to install the file.
+  rejected,
   failed,
 }
 
@@ -46,7 +49,7 @@ typedef InstalledApp = ({int build, List<String> abis, String cache});
 abstract interface class UpdateInstaller {
   Future<InstalledApp?> installed();
 
-  /// Returns 'permission' or 'cancelled'. If the update succeeds, Android
+  /// Returns 'permission', 'cancelled' or 'failed'. If the update succeeds, Android
   /// restarts the app and nothing is returned.
   Future<String?> install(String path);
 }
@@ -155,9 +158,11 @@ class Updater extends ChangeNotifier {
       final file = await _download(update);
       _set(UpdateState.ready);
       final result = await installer.install(file.path);
-      _set(result == 'permission'
-          ? UpdateState.needsPermission
-          : UpdateState.available);
+      _set(switch (result) {
+        'permission' => UpdateState.needsPermission,
+        'failed' => UpdateState.rejected,
+        _ => UpdateState.available,
+      });
     } catch (e) {
       debugPrint('Update: $e');
       _set(UpdateState.failed);

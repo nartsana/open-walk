@@ -107,8 +107,12 @@ class _BarChartState extends State<BarChart> {
                   Expanded(
                     child: i % every == 0
                         ? OverflowBox(
+                            minWidth: 48,
                             maxWidth: 48,
-                            child: Text(bar.label, style: small, maxLines: 1))
+                            child: Text(bar.label,
+                                textAlign: TextAlign.center,
+                                style: small,
+                                maxLines: 1))
                         : const SizedBox.shrink(),
                   ),
               ],

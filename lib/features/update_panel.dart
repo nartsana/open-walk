@@ -44,6 +44,7 @@ class UpdatePanel extends StatelessWidget {
             UpdateState.downloading => l.updateDownloading,
             UpdateState.ready => l.updateInstalling,
             UpdateState.needsPermission => l.updatePermission,
+            UpdateState.rejected => l.updateRejected,
             UpdateState.failed => l.updateFailed,
           };
           final install = canInstall ? updater.downloadAndInstall : null;

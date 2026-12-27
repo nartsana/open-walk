@@ -108,6 +108,13 @@ void main() {
     expect(installer.installed_, hasLength(2));
   });
 
+  test('says when Android refuses the file', () async {
+    installer.answer = 'failed';
+    await updater.check();
+    await updater.downloadAndInstall();
+    expect(updater.state, UpdateState.rejected);
+  });
+
   test('never installs a damaged file', () async {
     hash = 'a' * 64;
     await updater.check();

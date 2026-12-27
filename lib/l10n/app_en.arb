@@ -327,5 +327,6 @@
       }
     }
   },
-  "awardFirstWalk": "First walk"
+  "awardFirstWalk": "First walk",
+  "updateRejected": "Android did not install the update. Save a backup, then install the file from the download page."
 }
