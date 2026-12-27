@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as permissions;
@@ -65,20 +67,47 @@ class DeviceSensors implements WalkSensors {
             altitude: p.altitude,
           ));
 
+  // Not an async* function: cancelling one waits for its next event, so the
+  // Pause button would hang while the user stands still.
   @override
-  Stream<int> steps() async* {
-    int? last;
-    try {
-      await for (final event in _stepChannel.receiveBroadcastStream()) {
-        final total = event as int;
-        // The first value is the number of steps since the phone was turned on.
-        if (last != null && total > last) yield total - last;
-        last = total;
-      }
-    } on PlatformException {
-      // This phone has no step sensor.
-      yield* _stepsByAccelerometer();
+  Stream<int> steps() {
+    late final StreamController<int> controller;
+    StreamSubscription<Object?>? source;
+
+    void useAccelerometer() {
+      source = _stepsByAccelerometer()
+          .listen(controller.add, onError: controller.addError);
     }
+
+    void useStepSensor() {
+      int? last;
+      source = _stepChannel.receiveBroadcastStream().listen(
+        (event) {
+          final total = event as int;
+          // The first value is the number of steps since the phone was
+          // turned on.
+          final previous = last;
+          last = total;
+          if (previous != null && total > previous) {
+            controller.add(total - previous);
+          }
+        },
+        // This phone has no step sensor.
+        onError: (Object _) {
+          source?.cancel();
+          if (!controller.isClosed) useAccelerometer();
+        },
+      );
+    }
+
+    controller = StreamController<int>(
+      onListen: useStepSensor,
+      onCancel: () {
+        source?.cancel();
+        controller.close();
+      },
+    );
+    return controller.stream;
   }
 
   Stream<int> _stepsByAccelerometer() {

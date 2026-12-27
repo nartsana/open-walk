@@ -151,14 +151,19 @@ class _HomePageState extends State<HomePage> {
                   _Metric(l.currentSpeed, speed(_recorder.currentSpeedKmh)),
                   _Metric(l.maxSpeed, speed(_recorder.maxSpeedKmh)),
                 ),
-              const SizedBox(height: 8),
-              ..._hints(l),
             ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Row(children: _buttons(l)),
+          child: Column(
+            children: [
+              // Always visible, even when the numbers above need scrolling.
+              ..._hints(l),
+              const SizedBox(height: 8),
+              Row(children: _buttons(l)),
+            ],
+          ),
         ),
       ],
     );
