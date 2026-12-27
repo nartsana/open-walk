@@ -1,0 +1,47 @@
+name: Android
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      # Stage 1 has no native code of its own, so the standard Android project
+      # is generated here. Stage 2 will commit it to the repository.
+      - name: Generate the Android project
+        run: |
+          flutter create --platforms=android --org com.nartsana --project-name open_walk .
+          sed -i 's/android:label="open_walk"/android:label="Open Walk"/' android/app/src/main/AndroidManifest.xml
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: mv build/app/outputs/flutter-apk/app-release.apk open-walk.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-walk-apk
+          path: open-walk.apk
+      - name: Publish the test build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete dev --cleanup-tag --yes || true
+          gh release create dev open-walk.apk --prerelease --target "$GITHUB_SHA" --title "Open Walk: test build" --notes "Early test build. Only the timer works so far."
