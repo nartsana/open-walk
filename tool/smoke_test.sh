@@ -59,10 +59,16 @@ tap History; see steps "saved to history"
 tap 0; see Pace "walk details"; adb shell input keyevent KEYCODE_BACK; sleep 1
 tap Settings; adb shell input swipe 500 1200 500 500; sleep 1; tap 'Start automatically'; sleep 1; see 'no step sensor|permanent notification' "automatic start is explained"
 sleep 10
-find_down 'Voice language'; adb shell input swipe 500 1500 500 900 300; sleep 4
-adb exec-out screencap -p > screen.png; echo "SMOKE screen: $(texts)"
-see 'has a voice|must be downloaded|has no voice' "voice status is shown"
+find_down '(The phone has a voice|The phone knows|The phone has no voice)'
+see 'The phone has a voice' "English voice is found"
 tap 'What is this. Voice language'; see 'another language than the app' "help opens"; tap 'Got it'
+adb exec-out screencap -p > screen.png
+tap 'As in the app'; tap 'العربية'; sleep 6
+echo "SMOKE arabic: $(texts | grep -oE 'The phone (has|knows)[^|]*')"
+if texts | grep -q 'Download the voice'; then
+  tap 'Download the voice'; sleep 5; echo "SMOKE voice page: $(texts | cut -c1-600)"
+  adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+fi
 find_down 'Save a backup'; tap 'Save a backup'; sleep 3; tap '(SAVE|Save)'; see 'File saved|Save a backup' "backup dialog works"
 adb shell ls -l /sdcard/Download | grep open-walk && ok "backup file exists" || bad "backup file exists"
 find_down 'Version 0'; see 'Version 0' "version is shown"
