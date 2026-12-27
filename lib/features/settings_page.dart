@@ -263,6 +263,7 @@ class SettingsPage extends StatelessWidget {
                 trailing: const Icon(Icons.open_in_new),
                 onTap: () => Phone.openUrl(Phone.downloadPage),
               ),
+            ),
             UpdatePanel(updater: updater, recorder: recorder),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -270,7 +271,6 @@ class SettingsPage extends StatelessWidget {
               subtitle: Text(l.autoUpdateText),
               value: settings.autoUpdate,
               onChanged: settings.setAutoUpdate,
-            ),
             ),
           ],
         );
